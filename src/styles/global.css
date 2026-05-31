@@ -1,0 +1,238 @@
+/* ============================================================
+   CheapKeyz — Design System
+   Monochrome (black / white / grey) + restrained violet accent
+   Type: Geist + Geist Mono
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600&display=swap');
+
+:root {
+  /* ---- surfaces (cool near-neutral) ---- */
+  --bg:           oklch(0.135 0.006 274);
+  --bg-grad-top:  oklch(0.165 0.008 274);
+  --surface:      oklch(0.178 0.007 274);
+  --surface-2:    oklch(0.212 0.008 274);
+  --surface-3:    oklch(0.248 0.009 274);
+
+  /* ---- borders ---- */
+  --border:        oklch(0.28 0.009 274);
+  --border-soft:   oklch(0.235 0.008 274);
+  --border-strong: oklch(0.36 0.012 274);
+
+  /* ---- text ---- */
+  --text:    oklch(0.975 0.003 274);
+  --text-2:  oklch(0.74 0.007 274);
+  --text-3:  oklch(0.575 0.008 274);
+  --text-4:  oklch(0.46 0.008 274);
+
+  /* ---- accent (violet) ---- */
+  --accent:       oklch(0.635 0.19 285);
+  --accent-hi:    oklch(0.71 0.165 285);
+  --accent-dim:   oklch(0.50 0.14 285);
+  --accent-soft:  oklch(0.635 0.19 285 / 0.14);
+  --accent-line:  oklch(0.635 0.19 285 / 0.40);
+  --accent-glow:  oklch(0.635 0.19 285 / 0.30);
+
+  /* ---- status (desaturated, no neon) ---- */
+  --ok:    oklch(0.74 0.13 158);
+  --ok-bg: oklch(0.74 0.13 158 / 0.13);
+  --warn:    oklch(0.80 0.115 80);
+  --warn-bg: oklch(0.80 0.115 80 / 0.13);
+  --down:    oklch(0.66 0.16 25);
+  --down-bg: oklch(0.66 0.16 25 / 0.13);
+
+  /* ---- radii ---- */
+  --r-xs: 7px;
+  --r-sm: 10px;
+  --r:    14px;
+  --r-lg: 18px;
+  --r-xl: 26px;
+  --r-pill: 999px;
+
+  /* ---- shadow ---- */
+  --sh-sm: 0 1px 2px oklch(0 0 0 / 0.4);
+  --sh:    0 8px 24px -8px oklch(0 0 0 / 0.55);
+  --sh-lg: 0 30px 70px -24px oklch(0 0 0 / 0.7);
+
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --maxw: 1240px;
+
+  --font: "Geist", system-ui, -apple-system, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.55;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  overflow-x: hidden;
+}
+
+#root { min-height: 100vh; }
+
+::selection { background: var(--accent-soft); color: var(--text); }
+
+/* ---- scrollbar ---- */
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--surface-2); border-radius: 999px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: var(--surface-3); }
+
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+input, select { font-family: inherit; }
+
+/* ============================================================
+   Typography helpers
+   ============================================================ */
+.mono { font-family: var(--mono); letter-spacing: 0; }
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  font-weight: 500;
+}
+.display {
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+.muted { color: var(--text-2); }
+.faint { color: var(--text-3); }
+
+/* ============================================================
+   Layout
+   ============================================================ */
+.container { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 28px; }
+.section { padding: 96px 0; }
+.row { display: flex; align-items: center; }
+.between { justify-content: space-between; }
+.gap-sm { gap: 8px; } .gap { gap: 14px; } .gap-lg { gap: 24px; }
+
+/* ============================================================
+   Brand mark
+   ============================================================ */
+.brandmark { display: inline-flex; align-items: center; gap: 11px; }
+.brandmark svg { display: block; }
+.brand-word { font-weight: 700; font-size: 18px; letter-spacing: -0.03em; }
+.brand-word b { font-weight: 700; }
+.brand-word span { color: var(--text-3); font-weight: 600; }
+
+/* ============================================================
+   Buttons
+   ============================================================ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 42px; padding: 0 20px;
+  border-radius: var(--r-sm);
+  font-weight: 560; font-size: 14px; letter-spacing: -0.01em;
+  transition: all 0.18s var(--ease);
+  white-space: nowrap; user-select: none;
+}
+.btn svg { width: 16px; height: 16px; }
+.btn-primary {
+  background: var(--text);
+  color: oklch(0.16 0.006 274);
+  font-weight: 600;
+}
+.btn-primary:hover { background: #fff; transform: translateY(-1px); box-shadow: 0 8px 20px -8px oklch(1 0 0 / 0.25); }
+.btn-accent {
+  background: linear-gradient(180deg, var(--accent-hi), var(--accent));
+  color: #fff; font-weight: 600;
+  box-shadow: 0 1px 0 oklch(1 0 0 / 0.18) inset, 0 8px 22px -10px var(--accent-glow);
+}
+.btn-accent:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 1px 0 oklch(1 0 0 / 0.22) inset, 0 12px 30px -10px var(--accent-glow); }
+.btn-ghost {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.btn-outline {
+  background: transparent; border: 1px solid var(--border); color: var(--text-2);
+}
+.btn-outline:hover { border-color: var(--border-strong); color: var(--text); background: oklch(1 0 0 / 0.02); }
+.btn-sm { height: 36px; padding: 0 15px; font-size: 13px; }
+.btn-lg { height: 50px; padding: 0 26px; font-size: 15px; }
+.btn-block { width: 100%; }
+
+/* ============================================================
+   Badges / chips / status
+   ============================================================ */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 10.5px; font-weight: 500;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 4px 9px; border-radius: var(--r-xs);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.badge-accent { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-hi); }
+.status { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; }
+.status .dot { width: 7px; height: 7px; border-radius: 50%; position: relative; }
+.status .dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; opacity: 0.35; }
+.status.ok { color: var(--ok); }      .status.ok .dot   { background: var(--ok); }    .status.ok .dot::after   { background: var(--ok); animation: pulse 2.2s var(--ease) infinite; }
+.status.warn { color: var(--warn); }  .status.warn .dot { background: var(--warn); }  .status.warn .dot::after { background: var(--warn); }
+.status.down { color: var(--down); }  .status.down .dot { background: var(--down); }
+@keyframes pulse { 0%{transform:scale(0.8);opacity:0.4} 70%{transform:scale(2.2);opacity:0} 100%{opacity:0} }
+
+.spec-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--mono); font-size: 11.5px; color: var(--text-2);
+  padding: 5px 10px; border-radius: var(--r-pill);
+  background: var(--surface-2); border: 1px solid var(--border-soft);
+}
+
+/* ============================================================
+   Card
+   ============================================================ */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-lg);
+  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.surface-grad {
+  background:
+    radial-gradient(120% 100% at 50% 0%, oklch(0.2 0.008 274) 0%, var(--surface) 60%);
+}
+
+/* hairline + dotted texture */
+.texture-dots {
+  background-image: radial-gradient(oklch(1 0 0 / 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.grid-lines {
+  background-image:
+    linear-gradient(oklch(1 0 0 / 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(1 0 0 / 0.025) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* sparkle decorative bg */
+.glow-violet {
+  position: absolute; border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+  filter: blur(20px); pointer-events: none;
+}
+
+/* divider */
+.hr { height: 1px; background: var(--border-soft); border: 0; }
+
+/* utility */
+.hidden { display: none !important; }
+/* Entrance animations are transform-ONLY (no opacity). If the browser pauses
+   animations (hidden tab/iframe), content stays fully visible — it may just
+   sit a few px off until the animation runs. Never traps content invisible. */
+.fade-in { animation: fadeIn 0.45s var(--ease); }
+@keyframes fadeIn { from { transform: translateY(8px); } to { transform: none; } }
+.fade-up { animation: fadeUp 0.5s var(--ease); }
+@keyframes fadeUp { from { transform: translateY(14px); } to { transform: none; } }
