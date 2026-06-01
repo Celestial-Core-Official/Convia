@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz — Admin · Products manager (v2)
+/* CheapKeyz - Admin · Products manager (v2)
    Grid list + full-page product editor.
    Editable: identity, copy, platforms/arch, status, stats, visibility,
    FEATURES (add/remove/reorder), and VARIATIONS (pricing plans:
@@ -15,10 +15,23 @@ function DashProducts() {
   const [editingId, setEditingId] = React.useState(null);
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState("All");
-  const [saved, setSaved] = React.useState(false);
+  const [saveState, setSaveState] = React.useState("idle"); // idle | saving | saved | error
+  const firstRun = React.useRef(true);
 
   React.useEffect(() => {
     window.CK.PRODUCTS = products;
+  }, [products]);
+
+  // Auto-save: debounce-persist products whenever they change. No Save button.
+  React.useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return; }
+    setSaveState("saving");
+    const t = setTimeout(async () => {
+      const res = await window.CKData.saveProducts(products);
+      setSaveState(res?.error ? "error" : "saved");
+      if (!res?.error) setTimeout(() => setSaveState("idle"), 1500);
+    }, 800);
+    return () => clearTimeout(t);
   }, [products]);
 
   const cats = ["All", ...Array.from(new Set(products.map((p) => p.category)))];
@@ -47,12 +60,6 @@ function DashProducts() {
     setEditingId(id);
   };
   const resetAll = () => { if (confirm("Reset ALL products back to catalog defaults?")) { setProducts(seed()); setEditingId(null); } };
-  const saveAll = async () => {
-    const res = await window.CKData.saveProducts(products);
-    if (res?.error) { alert(res.error.message || "Could not save products."); return; }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1600);
-  };
 
   const editing = products.find((p) => p.id === editingId);
 
@@ -63,6 +70,7 @@ function DashProducts() {
         <ProductEditor
           key={editing.id}
           product={editing}
+          saveState={saveState}
           onChange={update}
           onDelete={() => remove(editing.id)}
           onClose={() => setEditingId(null)}
@@ -78,9 +86,8 @@ function DashProducts() {
             </div>
             <div style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
               <div className="prd-search"><Icon name="search" size={14} /><input placeholder="Search products…" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+              <span style={{ display: "flex", alignItems: "center" }}><SaveIndicator state={saveState} /></span>
               <button className="dsh-btn dsh-btn-ghost dsh-btn-sm" onClick={resetAll}><Icon name="refresh" size={14} /> Reset</button>
-              {saved && <span className="status ok"><span className="dot" />Saved</span>}
-              <button className="dsh-btn dsh-btn-ghost dsh-btn-sm" onClick={saveAll}><Icon name="check" size={14} /> Save</button>
               <button className="dsh-btn dsh-btn-accent dsh-btn-sm" onClick={addNew}><Icon name="plus" size={15} /> Add product</button>
             </div>
           </div>
@@ -150,6 +157,7 @@ function normalize(p) {
     sales: p.sales ?? 0,
     tagline: p.tagline ?? "",
     about: p.about ?? "",
+    imageUrl: p.imageUrl ?? "",
     features: Array.isArray(p.features) ? p.features : [],
     keys: (Array.isArray(p.keys) ? p.keys : []).map((k) => ({
       label: k.label ?? "Plan",
@@ -170,12 +178,23 @@ const CATS = ["Executors", "Key Systems", "Subscriptions", "Bundles"];
 /* =========================================================
    FULL-PAGE PRODUCT EDITOR
    ========================================================= */
-function ProductEditor({ product, onChange, onDelete, onClose }) {
+function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
   const [p, setP] = React.useState(product);
-  const [savedFlash, setSavedFlash] = React.useState(false);
+  const [uploading, setUploading] = React.useState(false);
 
   // push edits upward (debounced-ish: every change)
   const set = (key, val) => { const next = { ...p, [key]: val }; setP(next); onChange(next); };
+
+  const onPickImage = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-picking the same file
+    if (!file) return;
+    setUploading(true);
+    const { url, error } = await window.CKData.uploadProductImage(file);
+    setUploading(false);
+    if (error) { alert(error.message || "Image upload failed."); return; }
+    if (url) set("imageUrl", url);
+  };
   const togglePlatform = (plat) => set("platform", p.platform.includes(plat) ? p.platform.filter((x) => x !== plat) : [...p.platform, plat]);
 
   /* --- features --- */
@@ -200,8 +219,6 @@ function ProductEditor({ product, onChange, onDelete, onClose }) {
   };
   const setBest = (i) => set("keys", p.keys.map((k, idx) => ({ ...k, best: idx === i ? !k.best : false })));
 
-  const flashSave = () => { setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1500); };
-
   const lo = p.keys.length ? Math.min(...p.keys.map((k) => k.price)) : 0;
 
   return (
@@ -213,9 +230,9 @@ function ProductEditor({ product, onChange, onDelete, onClose }) {
           <div className="pe-head-name">{p.name || "Untitled product"}</div>
           <div className="pe-head-sub">{p.category} · {p.keys.length} variations · from ${lo.toFixed(2)}</div>
         </div>
-        {savedFlash && <span className="status ok" style={{ marginRight: 4 }}><span className="dot" />Saved</span>}
+        <span style={{ marginRight: 4, display: "flex", alignItems: "center" }}><SaveIndicator state={saveState} /></span>
         <button className="dsh-btn dsh-btn-danger dsh-btn-sm" onClick={onDelete}><Icon name="minus" size={14} /> Delete</button>
-        <button className="dsh-btn dsh-btn-accent dsh-btn-sm" onClick={() => { flashSave(); onClose(); }}><Icon name="check" size={15} /> Save & close</button>
+        <button className="dsh-btn dsh-btn-accent dsh-btn-sm" onClick={onClose}><Icon name="check" size={15} /> Done</button>
       </div>
 
       <div className="pe-grid">
@@ -232,6 +249,24 @@ function ProductEditor({ product, onChange, onDelete, onClose }) {
               <div className="dsh-field"><label className="dsh-label">Tier label</label><input className="dsh-input" value={p.tier} onChange={(e) => set("tier", e.target.value.toUpperCase())} /></div>
               <div className="dsh-field"><label className="dsh-label">Category</label>
                 <select className="dsh-select" value={p.category} onChange={(e) => set("category", e.target.value)}>{CATS.map((c) => <option key={c}>{c}</option>)}</select>
+              </div>
+            </div>
+            <div className="dsh-field" style={{ marginBottom: 0 }}>
+              <label className="dsh-label">Product image</label>
+              <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+                <div style={{ width: 92, height: 92, borderRadius: "var(--r-sm)", overflow: "hidden", flexShrink: 0, border: "1px solid var(--border)", background: "var(--surface-2)", display: "grid", placeItems: "center", color: "var(--text-4)" }}>
+                  {p.imageUrl ? <img src={p.imageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <Icon name="grid" size={22} />}
+                </div>
+                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <label className="dsh-btn dsh-btn-ghost dsh-btn-sm" style={{ cursor: uploading ? "default" : "pointer" }}>
+                      <Icon name="download" size={14} style={{ transform: "rotate(180deg)" }} /> {uploading ? "Uploading…" : "Upload image"}
+                      <input type="file" accept="image/*" hidden onChange={onPickImage} disabled={uploading} />
+                    </label>
+                    {p.imageUrl && <button className="dsh-btn dsh-btn-danger dsh-btn-sm" onClick={() => set("imageUrl", "")}><Icon name="minus" size={14} /> Remove</button>}
+                  </div>
+                  <input className="dsh-input" placeholder="…or paste an image URL" value={p.imageUrl || ""} onChange={(e) => set("imageUrl", e.target.value)} />
+                </div>
               </div>
             </div>
           </div>
@@ -262,14 +297,14 @@ function ProductEditor({ product, onChange, onDelete, onClose }) {
                   </div>
                 </div>
               ))}
-              {p.features.length === 0 && <div className="pe-empty">No features yet — add a few selling points.</div>}
+              {p.features.length === 0 && <div className="pe-empty">No features yet - add a few selling points.</div>}
             </div>
           </div>
         </div>
 
         {/* RIGHT column */}
         <div className="pe-col">
-          {/* VARIATIONS — the star of the show */}
+          {/* VARIATIONS - the star of the show */}
           <div className="pe-sec pe-sec-accent">
             <div className="pe-sec-h">
               <span className="pe-sec-ic accent"><Icon name="layers" size={16} /></span>
@@ -298,7 +333,7 @@ function ProductEditor({ product, onChange, onDelete, onClose }) {
                       </div>
                       <div className="pe-var-field">
                         <label>Compare-at</label>
-                        <input className="dsh-input mono" type="number" step="0.01" min="0" value={k.compareAt ?? ""} placeholder="—" onChange={(e) => setVar(i, "compareAt", e.target.value === "" ? null : parseFloat(e.target.value))} />
+                        <input className="dsh-input mono" type="number" step="0.01" min="0" value={k.compareAt ?? ""} placeholder="-" onChange={(e) => setVar(i, "compareAt", e.target.value === "" ? null : parseFloat(e.target.value))} />
                       </div>
                     </div>
 
@@ -335,7 +370,7 @@ function ProductEditor({ product, onChange, onDelete, onClose }) {
                   </div>
                 </div>
               ))}
-              {p.keys.length === 0 && <div className="pe-empty">No variations — add at least one plan.</div>}
+              {p.keys.length === 0 && <div className="pe-empty">No variations - add at least one plan.</div>}
             </div>
 
             <button className="pe-addvar" onClick={addVar}><Icon name="plus" size={16} /> Add another variation</button>

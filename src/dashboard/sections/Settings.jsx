@@ -1,10 +1,4 @@
-﻿import React from 'react';
-
-/* CheapKeyz — Admin · Settings
-   General site config, store options, payment methods, Discord, and
-   the admin whitelist (Discord IDs allowed to access this dashboard).
-   Dynamic frontend backed by Supabase.
-*/
+import React from 'react';
 
 function DashSettings() {
   const [settings, setSettings] = React.useState(() => {
@@ -14,42 +8,68 @@ function DashSettings() {
     for (const k of Object.keys(def)) merged[k] = { ...def[k], ...(s[k] || {}) };
     return merged;
   });
-  const [admins, setAdmins] = React.useState(() => {
-    return window.CK?.ADMINS || [];
-  });
+  const [admins, setAdmins] = React.useState(() => window.CK?.ADMINS || []);
   const [newId, setNewId] = React.useState("");
   const [newName, setNewName] = React.useState("");
   const [newRole, setNewRole] = React.useState("Support");
-  const [saved, setSaved] = React.useState(false);
+  const [saveState, setSaveState] = React.useState("idle"); // idle | saving | saved | error
 
+  // Sync window.CK.SETTINGS on every change
   React.useEffect(() => { window.CK.SETTINGS = settings; }, [settings]);
+
+  // Auto-save settings with 1.5s debounce
+  const isFirstRender = React.useRef(true);
+  React.useEffect(() => {
+    if (isFirstRender.current) { isFirstRender.current = false; return; }
+    setSaveState("saving");
+    const timer = setTimeout(async () => {
+      const res = await window.CKData.saveSiteSettings(settings);
+      setSaveState(res?.error ? "error" : "saved");
+      if (!res?.error) setTimeout(() => setSaveState("idle"), 2000);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [settings]);
 
   const set = (group, key, val) => setSettings((s) => ({ ...s, [group]: { ...s[group], [key]: val } }));
   const togglePayment = (m) => setSettings((s) => ({ ...s, payments: { ...s.payments, [m]: !s.payments[m] } }));
 
+  const persistAdmins = React.useCallback(async (list) => {
+    setSaveState("saving");
+    const res = await window.CKData.saveAdmins(list);
+    setSaveState(res?.error ? "error" : "saved");
+    if (!res?.error) setTimeout(() => setSaveState("idle"), 2000);
+  }, []);
+
   const addAdmin = () => {
     if (!/^\d{15,20}$/.test(newId.trim())) { alert("Enter a valid Discord ID (15–20 digits)."); return; }
-    setAdmins((a) => [...a, { id: newId.trim(), name: newName.trim() || "unnamed", role: newRole, you: false }]);
+    const next = [...admins, { id: newId.trim(), discord_id: newId.trim(), name: newName.trim() || "unnamed", role: newRole, you: false }];
+    setAdmins(next);
     setNewId(""); setNewName("");
+    persistAdmins(next);
   };
-  const removeAdmin = (id) => setAdmins((a) => a.filter((x) => x.id !== id));
 
-  const saveAll = async () => {
-    const res = await window.CKData.saveSiteSettings(settings);
-    if (res?.error) { alert(res.error.message || "Could not save settings."); return; }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
+  const removeAdmin = (id) => {
+    const next = admins.filter((x) => x.id !== id);
+    setAdmins(next);
+    persistAdmins(next);
   };
 
   const g = settings.general, store = settings.store, dis = settings.discord;
   const payList = Object.keys(settings.payments);
-
   const roleColor = { Owner: "var(--accent-hi)", Admin: "var(--ok)", Support: "var(--warn)" };
+
+  const saveIndicator = {
+    saving: <span className="status" style={{ color: "var(--text-3)", alignSelf: "center", fontSize: 12 }}>Saving…</span>,
+    saved:  <span className="status ok" style={{ alignSelf: "center" }}><span className="dot" />Saved</span>,
+    error:  <span className="status" style={{ color: "var(--down)", alignSelf: "center" }}>Save failed</span>,
+    idle:   null,
+  }[saveState];
 
   return (
     <div className="setg">
       <style>{`
         .setg { max-width: 920px; }
+        .setg-topbar { display: flex; align-items: center; justify-content: flex-end; min-height: 28px; margin-bottom: 18px; }
         .setg-sec { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-lg); padding: 24px; margin-bottom: 18px; }
         .setg-sec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
         .setg-sec-ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--accent-hi); flex-shrink: 0; }
@@ -76,9 +96,11 @@ function DashSettings() {
         .setg-admin-id { font-family: var(--mono); font-size: 11px; color: var(--text-4); margin-top: 2px; }
         .setg-role { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; padding: 4px 9px; border-radius: var(--r-xs); border: 1px solid var(--border); text-transform: uppercase; }
         .setg-addrow { display: grid; grid-template-columns: 1.4fr 1fr auto auto; gap: 10px; margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--border-soft); }
-        .setg-savebar { position: sticky; bottom: 16px; display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; padding: 14px 18px; background: oklch(0.155 0.006 274 / 0.9); backdrop-filter: blur(10px); border: 1px solid var(--border-soft); border-radius: var(--r-lg); }
         @media (max-width: 700px) { .setg-grid2 { grid-template-columns: 1fr; } .setg-addrow { grid-template-columns: 1fr; } }
       `}</style>
+
+      {/* Auto-save indicator */}
+      <div className="setg-topbar">{saveIndicator}</div>
 
       {/* GENERAL */}
       <div className="setg-sec">
@@ -102,10 +124,10 @@ function DashSettings() {
       <div className="setg-sec">
         <div className="setg-sec-head">
           <span className="setg-sec-ic"><Icon name="cart" size={18} /></span>
-          <div><div className="setg-sec-title">Storefront</div><div className="setg-sec-sub">This site is a showcase — buy buttons redirect to your seller page.</div></div>
+          <div><div className="setg-sec-title">Storefront</div><div className="setg-sec-sub">This site is a showcase - buy buttons redirect to your seller page.</div></div>
         </div>
         <div className="dsh-field">
-          <label className="dsh-label">Redirect URL (where “Buy” sends visitors)</label>
+          <label className="dsh-label">Redirect URL (where "Buy" sends visitors)</label>
           <input className="dsh-input mono" value={store.redirectUrl} onChange={(e) => set("store", "redirectUrl", e.target.value)} placeholder="https://…" />
         </div>
         {[
@@ -124,7 +146,7 @@ function DashSettings() {
       <div className="setg-sec">
         <div className="setg-sec-head">
           <span className="setg-sec-ic"><Icon name="wallet" size={18} /></span>
-          <div><div className="setg-sec-title">Payment badges</div><div className="setg-sec-sub">Display only — shown as accepted methods in the footer. No checkout happens on this site.</div></div>
+          <div><div className="setg-sec-title">Payment badges</div><div className="setg-sec-sub">Display only - shown as accepted methods in the footer. No checkout happens on this site.</div></div>
         </div>
         <div className="setg-pays">
           {payList.map((m) => (
@@ -156,12 +178,12 @@ function DashSettings() {
       <div className="setg-sec">
         <div className="setg-sec-head">
           <span className="setg-sec-ic"><Icon name="shield" size={18} /></span>
-          <div><div className="setg-sec-title">Admin whitelist</div><div className="setg-sec-sub">Discord IDs allowed to access this dashboard.</div></div>
+          <div><div className="setg-sec-title">Admin whitelist</div><div className="setg-sec-sub">Discord IDs allowed to access this dashboard. Changes save immediately.</div></div>
         </div>
         <div className="setg-admins">
           {admins.map((a) => (
             <div key={a.id} className="setg-admin">
-              <div className="setg-admin-av" style={a.role !== "Owner" ? { background: "linear-gradient(150deg, var(--surface-3), var(--surface-2))", color: "var(--text-2)" } : null}>{a.name[0].toUpperCase()}</div>
+              <div className="setg-admin-av" style={a.role !== "Owner" ? { background: "linear-gradient(150deg, var(--surface-3), var(--surface-2))", color: "var(--text-2)" } : null}>{(a.name || "?")[0].toUpperCase()}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="row gap-sm">
                   <span className="setg-admin-name">{a.name}</span>
@@ -194,13 +216,6 @@ function DashSettings() {
           <button className="dsh-btn dsh-btn-danger" onClick={() => { if (confirm("Reset settings in this editor?")) setSettings(defaultSettings()); }}><Icon name="refresh" size={15} /> Reset customizations</button>
           <button className="dsh-btn dsh-btn-danger" onClick={() => alert("This would purge all key data (backend).")}><Icon name="minus" size={15} /> Purge key database</button>
         </div>
-      </div>
-
-      {/* save bar */}
-      <div className="setg-savebar">
-        {saved && <span className="status ok" style={{ alignSelf: "center" }}><span className="dot" />Saved</span>}
-        <button className="dsh-btn dsh-btn-ghost" onClick={() => { if (confirm("Discard unsaved changes?")) setSettings(defaultSettings()); }}>Reset</button>
-        <button className="dsh-btn dsh-btn-accent" onClick={saveAll}><Icon name="check" size={15} /> Save changes</button>
       </div>
     </div>
   );

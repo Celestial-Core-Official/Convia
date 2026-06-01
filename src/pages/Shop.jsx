@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz — Shop screen (filtering + search) */
+/* CheapKeyz - Shop screen (filtering + search) */
 function Shop({ go, openProduct, addToCart }) {
   const { PRODUCTS, CATEGORIES } = window.CK;
   const [cat, setCat] = React.useState("All");

@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz — Admin · Support tickets
+/* CheapKeyz - Admin · Support tickets
    Two-pane inbox: ticket list + conversation thread with reply box.
    Live ticket data, fully interactive (status changes, replies append locally).
 */

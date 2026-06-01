@@ -1,12 +1,12 @@
 ﻿import React from 'react';
 
-/* CheapKeyz — Account (public customer dashboard)
+/* CheapKeyz - Account (public customer dashboard)
    Hub for the signed-in customer: licenses/keys, purchase history,
-   their support tickets, and profile/settings. No wallet — purchases
+   their support tickets, and profile/settings. No wallet - purchases
    redirect off-site. Data comes from the live CheapKeyz store.
 */
 
-function Account({ go }) {
+function Account({ go, isLoggedIn, loginWithDiscord }) {
   const [tab, setTab] = React.useState("keys");
   const [revealed, setRevealed] = React.useState({});
   const [copied, setCopied] = React.useState(null);
@@ -18,6 +18,32 @@ function Account({ go }) {
     purchases: window.CK?.ACCOUNT?.purchases || [],
     tickets: window.CK?.ACCOUNT?.tickets || [],
   };
+
+  if (!isLoggedIn) {
+    return (
+      <section style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "40px 20px" }}>
+        <style>{`
+          .acc-login-box { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-xl); padding: 52px 36px; text-align: center; max-width: 420px; width: 100%; box-shadow: var(--sh-lg); }
+          .acc-login-title { font-size: 26px; font-weight: 700; margin-bottom: 10px; letter-spacing: -0.03em; }
+          .acc-login-sub { color: var(--text-2); margin-bottom: 32px; font-size: 14px; line-height: 1.65; }
+          .acc-discord-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 28px; background: #5865F2; color: white; border: none; border-radius: var(--r-sm); font-weight: 600; cursor: pointer; transition: all 0.2s var(--ease); font-size: 14.5px; width: 100%; margin-bottom: 12px; box-shadow: 0 4px 14px -4px rgba(88,101,242,0.5); }
+          .acc-discord-btn:hover { background: #4752C4; transform: translateY(-1px); }
+          .acc-back-btn { padding: 12px 20px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text-3); cursor: pointer; font-weight: 500; transition: all 0.2s var(--ease); width: 100%; font-size: 14px; }
+          .acc-back-btn:hover { background: var(--surface-3); border-color: var(--border-strong); color: var(--text); }
+        `}</style>
+        <div className="acc-login-box fade-in">
+          <div style={{ display: "grid", placeItems: "center", marginBottom: 28 }}><LogoMark size={34} /></div>
+          <div className="acc-login-title">Sign in to view your account</div>
+          <div className="acc-login-sub">Log in with Discord to access your keys, purchases, and support tickets.</div>
+          <button className="acc-discord-btn" onClick={loginWithDiscord}>
+<Icon name="discord" size={20} />
+            Continue with Discord
+          </button>
+          <button className="acc-back-btn" onClick={() => go("home")}>← Back to store</button>
+        </div>
+      </section>
+    );
+  }
 
   const copyKey = (k, i) => navigator.clipboard?.writeText(k).then(() => { setCopied(i); setTimeout(() => setCopied(null), 1400); });
   const grad = (h) => `linear-gradient(150deg, oklch(0.64 0.19 ${h}), oklch(0.46 0.16 ${h}))`;
@@ -154,7 +180,7 @@ function Account({ go }) {
             </div>
             <div className="acc-handle">
               <span className="acc-discord-dot">
-                <svg width="13" height="13" viewBox="0 0 127 96" fill="currentColor"><path d="M107.7 8.07A105 105 0 0 0 81.47 0a72 72 0 0 0-3.36 6.83 97.7 97.7 0 0 0-29.11 0A72 72 0 0 0 45.64 0 105.9 105.9 0 0 0 19.39 8.09C2.79 32.65-1.71 56.6.54 80.21A105.7 105.7 0 0 0 32.71 96.36a77.7 77.7 0 0 0 6.89-11.11 68 68 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a77 77 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.7 68.7 0 0 1-10.87 5.22 77 77 0 0 0 6.89 11.1 105 105 0 0 0 32.18-16.14c2.64-27.38-4.51-51.11-18.9-72.17ZM42.45 65.69C36.18 65.69 31 60.55 31 53.88s5-11.8 11.47-11.8S54 47.16 53.89 53.88s-5.05 11.81-11.44 11.81Zm42.24 0c-6.28 0-11.44-5.14-11.44-11.81s5-11.8 11.44-11.8S96.23 47.16 96.12 53.88s-5.04 11.81-11.43 11.81Z"/></svg>
+<Icon name="discord" size={13} />
                 {a.user.handle}
               </span>
               <span style={{ color: "var(--text-4)" }}>·</span>
@@ -279,7 +305,7 @@ function Account({ go }) {
 
           {composing && (
             <div className="acc-compose">
-              <input placeholder="Subject — e.g. Key not working" />
+              <input placeholder="Subject - e.g. Key not working" />
               <textarea placeholder="Describe your issue. Include your order ID if relevant…" />
               <div className="row gap" style={{ marginTop: 12, justifyContent: "flex-end" }}>
                 <button className="btn btn-outline btn-sm" onClick={() => setComposing(false)}>Cancel</button>
@@ -320,11 +346,11 @@ function Account({ go }) {
             <div className="acc-set-head"><span className="acc-set-ic"><Icon name="headset" size={17} /></span><span className="acc-set-title">Connected account</span></div>
             <div className="acc-discord-card">
               <div className="acc-discord-av">
-                <svg width="22" height="22" viewBox="0 0 127 96" fill="currentColor"><path d="M107.7 8.07A105 105 0 0 0 81.47 0a72 72 0 0 0-3.36 6.83 97.7 97.7 0 0 0-29.11 0A72 72 0 0 0 45.64 0 105.9 105.9 0 0 0 19.39 8.09C2.79 32.65-1.71 56.6.54 80.21A105.7 105.7 0 0 0 32.71 96.36a77.7 77.7 0 0 0 6.89-11.11 68 68 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a77 77 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.7 68.7 0 0 1-10.87 5.22 77 77 0 0 0 6.89 11.1 105 105 0 0 0 32.18-16.14c2.64-27.38-4.51-51.11-18.9-72.17ZM42.45 65.69C36.18 65.69 31 60.55 31 53.88s5-11.8 11.47-11.8S54 47.16 53.89 53.88s-5.05 11.81-11.44 11.81Zm42.24 0c-6.28 0-11.44-5.14-11.44-11.81s5-11.8 11.44-11.8S96.23 47.16 96.12 53.88s-5.04 11.81-11.43 11.81Z"/></svg>
+<Icon name="discord" size={22} />
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{a.user.handle}</div>
-                <div className="status ok" style={{ marginTop: 3 }}><span className="dot" />Linked — keys deliver to your DMs</div>
+                <div className="status ok" style={{ marginTop: 3 }}><span className="dot" />Linked - keys deliver to your DMs</div>
               </div>
               <button className="btn btn-outline btn-sm">Disconnect</button>
             </div>

@@ -45,3 +45,9 @@ desktop.ini
 # Supabase local runtime
 supabase/.branches/
 supabase/.temp/
+
+# Vercel local project metadata
+.vercel/
+
+.vercel
+.env*

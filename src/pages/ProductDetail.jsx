@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz — Product detail screen */
+/* CheapKeyz - Product detail screen */
 function ProductDetail({ product, go, openProduct, addToCart }) {
   const { PRODUCTS } = window.CK;
   const p = product;
@@ -41,18 +41,26 @@ function ProductDetail({ product, go, openProduct, addToCart }) {
           {/* hero block */}
           <div className="card surface-grad" style={{ padding: 0, overflow: "hidden" }}>
             <div className="texture-dots" style={{
-              height: 200, position: "relative", borderBottom: "1px solid var(--border-soft)",
+              height: 200, position: "relative", borderBottom: "1px solid var(--border-soft)", overflow: "hidden",
               background: "radial-gradient(120% 130% at 85% -10%, var(--accent-soft) 0%, transparent 50%), oklch(0.155 0.007 274)",
               display: "flex", alignItems: "center", gap: 24, padding: "0 36px",
             }}>
-              <div style={{ width: 92, height: 92, borderRadius: 22, display: "grid", placeItems: "center", background: "oklch(0.12 0.006 274)", border: "1px solid var(--border)", boxShadow: "var(--sh)" }}>
-                <LogoMark size={48} />
-              </div>
-              <div>
+              {p.imageUrl && (
+                <>
+                  <img src={p.imageUrl} alt={p.name} referrerPolicy="no-referrer" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+                  <div style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, oklch(0.09 0.006 274 / 0.92) 0%, oklch(0.09 0.006 274 / 0.7) 42%, oklch(0.09 0.006 274 / 0.25) 100%)" }} />
+                </>
+              )}
+              {!p.imageUrl && (
+                <div style={{ width: 92, height: 92, borderRadius: 22, display: "grid", placeItems: "center", background: "oklch(0.12 0.006 274)", border: "1px solid var(--border)", boxShadow: "var(--sh)", position: "relative", zIndex: 1 }}>
+                  <LogoMark size={48} />
+                </div>
+              )}
+              <div style={{ position: "relative", zIndex: 1 }}>
                 <span className="badge badge-accent" style={{ marginBottom: 12 }}>{p.tier}</span>
                 <h1 className="display" style={{ fontSize: 40 }}>{p.name}</h1>
               </div>
-              <div style={{ marginLeft: "auto", alignSelf: "flex-start", marginTop: 24 }}><Stars value={p.rating} size={15} /></div>
+              <div style={{ marginLeft: "auto", alignSelf: "flex-start", marginTop: 24, position: "relative", zIndex: 1 }}><Stars value={p.rating} size={15} /></div>
             </div>
             <div style={{ padding: "22px 36px 26px" }}>
               <div className="row" style={{ gap: 18, flexWrap: "wrap" }}>

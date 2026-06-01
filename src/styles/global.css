@@ -1,5 +1,5 @@
 /* ============================================================
-   CheapKeyz — Design System
+   CheapKeyz - Design System
    Monochrome (black / white / grey) + restrained violet accent
    Type: Geist + Geist Mono
    ============================================================ */
@@ -7,32 +7,32 @@
 
 :root {
   /* ---- surfaces (cool near-neutral) ---- */
-  --bg:           oklch(0.135 0.006 274);
-  --bg-grad-top:  oklch(0.165 0.008 274);
-  --surface:      oklch(0.178 0.007 274);
-  --surface-2:    oklch(0.212 0.008 274);
-  --surface-3:    oklch(0.248 0.009 274);
+  --bg:           oklch(0.128 0.006 274);
+  --bg-grad-top:  oklch(0.162 0.008 274);
+  --surface:      oklch(0.172 0.007 274);
+  --surface-2:    oklch(0.208 0.008 274);
+  --surface-3:    oklch(0.244 0.009 274);
 
   /* ---- borders ---- */
-  --border:        oklch(0.28 0.009 274);
-  --border-soft:   oklch(0.235 0.008 274);
-  --border-strong: oklch(0.36 0.012 274);
+  --border:        oklch(0.275 0.009 274);
+  --border-soft:   oklch(0.228 0.008 274);
+  --border-strong: oklch(0.355 0.012 274);
 
   /* ---- text ---- */
-  --text:    oklch(0.975 0.003 274);
+  --text:    oklch(0.978 0.003 274);
   --text-2:  oklch(0.74 0.007 274);
-  --text-3:  oklch(0.575 0.008 274);
-  --text-4:  oklch(0.46 0.008 274);
+  --text-3:  oklch(0.565 0.008 274);
+  --text-4:  oklch(0.44 0.008 274);
 
   /* ---- accent (violet) ---- */
-  --accent:       oklch(0.635 0.19 285);
-  --accent-hi:    oklch(0.71 0.165 285);
-  --accent-dim:   oklch(0.50 0.14 285);
-  --accent-soft:  oklch(0.635 0.19 285 / 0.14);
-  --accent-line:  oklch(0.635 0.19 285 / 0.40);
-  --accent-glow:  oklch(0.635 0.19 285 / 0.30);
+  --accent:       oklch(0.645 0.195 285);
+  --accent-hi:    oklch(0.72 0.168 285);
+  --accent-dim:   oklch(0.505 0.145 285);
+  --accent-soft:  oklch(0.645 0.195 285 / 0.13);
+  --accent-line:  oklch(0.645 0.195 285 / 0.38);
+  --accent-glow:  oklch(0.645 0.195 285 / 0.28);
 
-  /* ---- status (desaturated, no neon) ---- */
+  /* ---- status ---- */
   --ok:    oklch(0.74 0.13 158);
   --ok-bg: oklch(0.74 0.13 158 / 0.13);
   --warn:    oklch(0.80 0.115 80);
@@ -49,11 +49,12 @@
   --r-pill: 999px;
 
   /* ---- shadow ---- */
-  --sh-sm: 0 1px 2px oklch(0 0 0 / 0.4);
-  --sh:    0 8px 24px -8px oklch(0 0 0 / 0.55);
-  --sh-lg: 0 30px 70px -24px oklch(0 0 0 / 0.7);
+  --sh-sm: 0 1px 3px oklch(0 0 0 / 0.45);
+  --sh:    0 8px 28px -8px oklch(0 0 0 / 0.58);
+  --sh-lg: 0 32px 72px -24px oklch(0 0 0 / 0.72);
 
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --maxw: 1240px;
 
   --font: "Geist", system-ui, -apple-system, sans-serif;
@@ -79,10 +80,10 @@ body {
 ::selection { background: var(--accent-soft); color: var(--text); }
 
 /* ---- scrollbar ---- */
-::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: var(--surface-2); border-radius: 999px; border: 3px solid var(--bg); }
-::-webkit-scrollbar-thumb:hover { background: var(--surface-3); }
+::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 999px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: oklch(0.30 0.01 274); }
 
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
@@ -101,9 +102,9 @@ input, select { font-family: inherit; }
   font-weight: 500;
 }
 .display {
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
+  font-weight: 720;
+  letter-spacing: -0.038em;
+  line-height: 1.01;
 }
 .muted { color: var(--text-2); }
 .faint { color: var(--text-3); }
@@ -122,7 +123,7 @@ input, select { font-family: inherit; }
    ============================================================ */
 .brandmark { display: inline-flex; align-items: center; gap: 11px; }
 .brandmark svg { display: block; }
-.brand-word { font-weight: 700; font-size: 18px; letter-spacing: -0.03em; }
+.brand-word { font-weight: 700; font-size: 18px; letter-spacing: -0.035em; }
 .brand-word b { font-weight: 700; }
 .brand-word span { color: var(--text-3); font-weight: 600; }
 
@@ -138,30 +139,43 @@ input, select { font-family: inherit; }
   white-space: nowrap; user-select: none;
 }
 .btn svg { width: 16px; height: 16px; }
+
 .btn-primary {
   background: var(--text);
-  color: oklch(0.16 0.006 274);
+  color: oklch(0.15 0.006 274);
   font-weight: 600;
 }
-.btn-primary:hover { background: #fff; transform: translateY(-1px); box-shadow: 0 8px 20px -8px oklch(1 0 0 / 0.25); }
+.btn-primary:hover {
+  background: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px -8px oklch(1 0 0 / 0.22);
+}
+
 .btn-accent {
   background: linear-gradient(180deg, var(--accent-hi), var(--accent));
   color: #fff; font-weight: 600;
-  box-shadow: 0 1px 0 oklch(1 0 0 / 0.18) inset, 0 8px 22px -10px var(--accent-glow);
+  box-shadow: 0 1px 0 oklch(1 0 0 / 0.18) inset, 0 8px 24px -10px var(--accent-glow);
 }
-.btn-accent:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 1px 0 oklch(1 0 0 / 0.22) inset, 0 12px 30px -10px var(--accent-glow); }
+.btn-accent:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 1px 0 oklch(1 0 0 / 0.22) inset, 0 14px 32px -10px var(--accent-glow);
+}
+
 .btn-ghost {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
 }
 .btn-ghost:hover { background: var(--surface-2); border-color: var(--border-strong); }
+
 .btn-outline {
   background: transparent; border: 1px solid var(--border); color: var(--text-2);
 }
-.btn-outline:hover { border-color: var(--border-strong); color: var(--text); background: oklch(1 0 0 / 0.02); }
+.btn-outline:hover { border-color: var(--border-strong); color: var(--text); background: oklch(1 0 0 / 0.025); }
+
 .btn-sm { height: 36px; padding: 0 15px; font-size: 13px; }
-.btn-lg { height: 50px; padding: 0 26px; font-size: 15px; }
+.btn-lg { height: 50px; padding: 0 28px; font-size: 15px; font-weight: 600; }
 .btn-block { width: 100%; }
 
 /* ============================================================
@@ -176,8 +190,9 @@ input, select { font-family: inherit; }
   color: var(--text-2);
 }
 .badge-accent { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-hi); }
+
 .status { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; }
-.status .dot { width: 7px; height: 7px; border-radius: 50%; position: relative; }
+.status .dot { width: 7px; height: 7px; border-radius: 50%; position: relative; flex-shrink: 0; }
 .status .dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; opacity: 0.35; }
 .status.ok { color: var(--ok); }      .status.ok .dot   { background: var(--ok); }    .status.ok .dot::after   { background: var(--ok); animation: pulse 2.2s var(--ease) infinite; }
 .status.warn { color: var(--warn); }  .status.warn .dot { background: var(--warn); }  .status.warn .dot::after { background: var(--warn); }
@@ -198,14 +213,17 @@ input, select { font-family: inherit; }
   background: var(--surface);
   border: 1px solid var(--border-soft);
   border-radius: var(--r-lg);
-  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.22s var(--ease);
+}
+.card:hover {
+  border-color: var(--border);
 }
 .surface-grad {
   background:
-    radial-gradient(120% 100% at 50% 0%, oklch(0.2 0.008 274) 0%, var(--surface) 60%);
+    radial-gradient(130% 110% at 50% -10%, oklch(0.205 0.009 274) 0%, var(--surface) 55%);
 }
 
-/* hairline + dotted texture */
+/* hairline + textures */
 .texture-dots {
   background-image: radial-gradient(oklch(1 0 0 / 0.05) 1px, transparent 1px);
   background-size: 22px 22px;
@@ -214,14 +232,14 @@ input, select { font-family: inherit; }
   background-image:
     linear-gradient(oklch(1 0 0 / 0.025) 1px, transparent 1px),
     linear-gradient(90deg, oklch(1 0 0 / 0.025) 1px, transparent 1px);
-  background-size: 56px 56px;
+  background-size: 54px 54px;
 }
 
-/* sparkle decorative bg */
+/* ambient glow orb */
 .glow-violet {
   position: absolute; border-radius: 50%;
   background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
-  filter: blur(20px); pointer-events: none;
+  filter: blur(22px); pointer-events: none;
 }
 
 /* divider */
@@ -229,10 +247,30 @@ input, select { font-family: inherit; }
 
 /* utility */
 .hidden { display: none !important; }
-/* Entrance animations are transform-ONLY (no opacity). If the browser pauses
-   animations (hidden tab/iframe), content stays fully visible — it may just
-   sit a few px off until the animation runs. Never traps content invisible. */
-.fade-in { animation: fadeIn 0.45s var(--ease); }
-@keyframes fadeIn { from { transform: translateY(8px); } to { transform: none; } }
-.fade-up { animation: fadeUp 0.5s var(--ease); }
-@keyframes fadeUp { from { transform: translateY(14px); } to { transform: none; } }
+
+/* ============================================================
+   Entrance animations
+   Transform + opacity for smooth page transitions.
+   The ck-no-animations class in App.jsx disables these for
+   users who prefer reduced motion.
+   ============================================================ */
+.fade-in {
+  animation: fadeIn 0.42s var(--ease) both;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.fade-up {
+  animation: fadeUp 0.5s var(--ease) both;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Staggered child entrance - apply to parent, children get delay via inline style */
+.stagger-children > * {
+  animation: fadeIn 0.45s var(--ease) both;
+}

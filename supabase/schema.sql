@@ -74,9 +74,9 @@ create table if not exists public.profiles (
 
 create table if not exists public.admin_members (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references public.profiles(id) on delete cascade,
+  user_id uuid unique references auth.users(id) on delete set null,
   discord_id text unique,
-  name text not null,
+  display_name text,
   role text not null default 'Support' check (role in ('Owner', 'Admin', 'Support')),
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
@@ -160,6 +160,7 @@ create table if not exists public.dashboard_events (
 create or replace function public.touch_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -226,6 +227,7 @@ returns boolean
 language sql
 security invoker
 stable
+set search_path = public
 as $$
   select app_private.is_admin();
 $$;
@@ -296,6 +298,111 @@ create policy "admins can read events" on public.dashboard_events for select to 
 drop policy if exists "admins can manage events" on public.dashboard_events;
 create policy "admins can manage events" on public.dashboard_events for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
+-- ---------------------------------------------------------------------------
+-- Privilege hardening
+--
+-- The app reaches the database in two ways:
+--   1. The storefront + dashboard talk to the Vercel API, which uses the
+--      service-role key. Service role bypasses RLS and the grants below, so it
+--      can do everything it needs server-side.
+--   2. The browser only ever uses the anon/authenticated keys for Supabase Auth
+--      (sign in / out / session). It never reads or writes tables directly.
+--
+-- Because of (2), end users are given the *minimum* PostgREST footprint:
+--   - anon + authenticated may SELECT only the public storefront tables.
+--   - authenticated may SELECT their own private rows (RLS enforces ownership)
+--     so a future direct-read path keeps working, but get NO direct
+--     INSERT/UPDATE/DELETE — all writes must go through the service-role API.
+--   - admin_members and dashboard_events get no end-user grant at all; admins
+--     act through the API, and is_admin() is SECURITY DEFINER so it still works.
+-- This keeps the database private even if someone steals an anon/JWT token and
+-- hits PostgREST directly.
+-- ---------------------------------------------------------------------------
 grant usage on schema public to anon, authenticated;
+
+-- Make sure no broad grants linger from earlier revisions of this schema.
+revoke all on all tables in schema public from anon, authenticated;
+
+-- Public storefront data — readable by anyone (still RLS-gated to active rows).
 grant select on public.site_settings, public.categories, public.products, public.product_variations, public.status_incidents to anon, authenticated;
-grant select, insert, update, delete on all tables in schema public to authenticated;
+
+-- Signed-in users may read only their own private rows; RLS does the scoping.
+grant select on public.profiles, public.orders, public.licenses, public.tickets, public.ticket_messages to authenticated;
+
+-- Stop FUTURE tables in this schema from auto-granting privileges to end users
+-- (Supabase's default privileges otherwise hand anon/authenticated full access).
+-- New tables become private by default and must be granted access explicitly.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+
+-- Auto-create profile row whenever a new auth user signs up
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, display_name, discord_id, discord_handle, email, avatar_url)
+  values (
+    new.id,
+    coalesce(
+      new.raw_user_meta_data->>'full_name',
+      new.raw_user_meta_data->>'name',
+      new.raw_user_meta_data->>'preferred_username',
+      split_part(coalesce(new.email, ''), '@', 1)
+    ),
+    coalesce(
+      new.raw_app_meta_data->>'provider_id',
+      new.raw_user_meta_data->>'provider_id',
+      new.raw_user_meta_data->>'sub'
+    ),
+    new.raw_user_meta_data->>'preferred_username',
+    new.email,
+    new.raw_user_meta_data->>'avatar_url'
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+-- This is a trigger-only function: it must never be callable directly via the
+-- PostgREST RPC endpoint (/rest/v1/rpc/handle_new_user). The trigger still fires
+-- regardless of these grants because it runs as the table owner.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- Default site settings row (single-row table keyed on boolean true)
+insert into public.site_settings (id, general, store, discord, payments, appearance)
+values (
+  true,
+  '{"storeName":"CheapKeyz","tagline":"Premium Roblox Keys","supportEmail":"support@cheapkeyz.gg","currency":"USD ($)","faq":[]}'::jsonb,
+  '{"redirectUrl":"https://cheapkeyz.sellix.io","maintenance":false,"showStock":false,"showStatus":true}'::jsonb,
+  '{"invite":"https://discord.gg/cheapkeyz","clientId":"","gateDashboard":true}'::jsonb,
+  '[{"name":"Card","enabled":true},{"name":"PayPal","enabled":true},{"name":"Crypto","enabled":true},{"name":"Apple Pay","enabled":true},{"name":"Google Pay","enabled":false},{"name":"CashApp","enabled":true},{"name":"Robux","enabled":true}]'::jsonb,
+  '{}'::jsonb
+)
+on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Storage: product images
+-- Public bucket (read served via CDN); only admins may upload/replace/delete.
+-- Admin uploads run from the browser with the signed-in admin's JWT, gated by
+-- public.is_admin().
+-- ---------------------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true)
+on conflict (id) do nothing;
+
+drop policy if exists "product images are publicly readable" on storage.objects;
+create policy "product images are publicly readable" on storage.objects
+  for select to anon, authenticated
+  using (bucket_id = 'product-images');
+
+drop policy if exists "admins manage product images" on storage.objects;
+create policy "admins manage product images" on storage.objects
+  for all to authenticated
+  using (bucket_id = 'product-images' and public.is_admin())
+  with check (bucket_id = 'product-images' and public.is_admin());

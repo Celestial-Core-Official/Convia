@@ -1,16 +1,30 @@
 ﻿import React from 'react';
 
-/* CheapKeyz — Admin · Appearance
+/* CheapKeyz - Admin · Appearance
    Customize colors, typography, site copy, background & effects.
    Reads/writes siteConfig (passed from AdminDashboard). Live mini-preview.
 */
 
 function DashAppearance({ siteConfig, setSiteConfig }) {
   const [pane, setPane] = React.useState("theme");
+  const [saveState, setSaveState] = React.useState("idle"); // idle | saving | saved | error
+  const firstRun = React.useRef(true);
 
   const set = (group, key, val) => setSiteConfig((c) => ({ ...c, [group]: { ...c[group], [key]: val } }));
   const applyScheme = (s) => setSiteConfig((c) => ({ ...c, colors: { ...c.colors, ...colorSchemes[s] } }));
   const resetAppearance = () => { if (confirm("Reset appearance to defaults?")) setSiteConfig(getDefaultConfig()); };
+
+  // Auto-save: debounce-persist appearance whenever it changes. No Save button.
+  React.useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return; }
+    setSaveState("saving");
+    const t = setTimeout(async () => {
+      const res = await window.CKData.saveAppearance(siteConfig);
+      setSaveState(res?.error ? "error" : "saved");
+      if (!res?.error) setTimeout(() => setSaveState("idle"), 1500);
+    }, 700);
+    return () => clearTimeout(t);
+  }, [siteConfig]);
 
   const c = siteConfig.colors, t = siteConfig.typography, txt = siteConfig.siteText, bg = siteConfig.background, fx = siteConfig.effects;
 
@@ -115,7 +129,7 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
         @media (max-width: 1100px) { .app-cfg { grid-template-columns: 1fr; } .app-preview { position: static; } }
       `}</style>
 
-      {/* LEFT — controls */}
+      {/* LEFT - controls */}
       <div className="app-left">
         <div className="app-panebar">
           {panes.map((p) => (
@@ -123,7 +137,8 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
               <Icon name={p.icon} size={15} /> {p.label}
             </button>
           ))}
-          <button className="dsh-btn dsh-btn-ghost dsh-btn-sm" style={{ marginLeft: "auto" }} onClick={resetAppearance}><Icon name="refresh" size={14} /> Reset</button>
+          <span style={{ marginLeft: "auto" }}><SaveIndicator state={saveState} /></span>
+          <button className="dsh-btn dsh-btn-ghost dsh-btn-sm" onClick={resetAppearance}><Icon name="refresh" size={14} /> Reset</button>
         </div>
 
         {/* THEME */}
@@ -462,7 +477,7 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
         )}
       </div>
 
-      {/* RIGHT — live preview */}
+      {/* RIGHT - live preview */}
       <div className="app-preview">
         <div className="app-sec" style={{ padding: 16, marginBottom: 14 }}>
           <div className="row between">

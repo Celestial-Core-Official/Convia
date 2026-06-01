@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz — Admin Dashboard (shell + overview)
+/* CheapKeyz - Admin Dashboard (shell + overview)
    Modern sidebar-driven control panel.
    Sections: Overview, Products, Tickets, Appearance, Settings.
    Shared styling lives in the <style> block here (class prefix: dsh-).
@@ -19,6 +19,7 @@ function AdminDashboard({ go, logout }) {
 
   React.useEffect(() => {
     window.CK.APPEARANCE = siteConfig;
+    window.dispatchEvent(new CustomEvent("cheapkeyz:appearance", { detail: siteConfig }));
   }, [siteConfig]);
 
   const nav = [
@@ -30,6 +31,15 @@ function AdminDashboard({ go, logout }) {
   ];
 
   const activeLabel = nav.find((n) => n.id === view)?.label || "Overview";
+
+  // Identify the signed-in admin: name + Discord avatar from their own profile
+  // (ACCOUNT.user), role from the admin roster entry flagged `you`.
+  const me = (window.CK?.ADMINS || []).find((a) => a.you) || {};
+  const acct = window.CK?.ACCOUNT?.user || {};
+  const meName = acct.name || me.name || "Admin";
+  const meRole = me.role || "Admin";
+  const meAvatar = acct.avatar || null;
+  const meInitial = (meName[0] || "A").toUpperCase();
 
   return (
     <div className="dsh">
@@ -72,16 +82,15 @@ function AdminDashboard({ go, logout }) {
             <h1 className="dsh-top-title">{activeLabel}</h1>
           </div>
           <div className="dsh-top-right">
-            <div className="dsh-search">
-              <Icon name="search" size={15} />
-              <input placeholder="Search…" />
-            </div>
-            <button className="dsh-iconbtn"><Icon name="refresh" size={17} /></button>
             <div className="dsh-admin">
-              <div className="dsh-admin-av">A</div>
+              <div className="dsh-admin-av">
+                {meAvatar
+                  ? <img src={meAvatar} alt={meName} referrerPolicy="no-referrer" />
+                  : meInitial}
+              </div>
               <div className="dsh-admin-meta">
-                <div className="dsh-admin-name">Owner</div>
-                <div className="dsh-admin-role">admin#0001</div>
+                <div className="dsh-admin-name">{meName}</div>
+                <div className="dsh-admin-role">{meRole}</div>
               </div>
             </div>
           </div>
@@ -251,10 +260,12 @@ function DashStyles() {
       .dsh-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
       .dsh-top {
         height: 70px; flex-shrink: 0; position: sticky; top: 0; z-index: 20;
+        width: 100%; box-sizing: border-box;
         display: flex; align-items: center; justify-content: space-between; gap: 20px;
         padding: 0 30px; border-bottom: 1px solid var(--border-soft);
         background: oklch(0.135 0.006 274 / 0.85); backdrop-filter: blur(14px);
       }
+      .dsh-top-right { margin-left: auto; }
       .dsh-top-crumb { font-family: var(--mono); font-size: 11px; color: var(--text-4); letter-spacing: 0.04em; }
       .dsh-top-title { font-size: 21px; font-weight: 700; letter-spacing: -0.03em; margin-top: 2px; }
       .dsh-top-right { display: flex; align-items: center; gap: 12px; }
@@ -269,7 +280,8 @@ function DashStyles() {
       }
       .dsh-iconbtn:hover { background: var(--surface-2); color: var(--text); }
       .dsh-admin { display: flex; align-items: center; gap: 10px; padding-left: 6px; }
-      .dsh-admin-av { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(150deg, var(--accent-hi), var(--accent-dim)); }
+      .dsh-admin-av { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(150deg, var(--accent-hi), var(--accent-dim)); overflow: hidden; flex-shrink: 0; }
+      .dsh-admin-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .dsh-admin-name { font-size: 13.5px; font-weight: 600; }
       .dsh-admin-role { font-family: var(--mono); font-size: 11px; color: var(--text-4); }
       .dsh-body { padding: 28px 30px 60px; }
@@ -388,7 +400,7 @@ function getDefaultConfig() {
       heroSubtitle: "Top-tier executors and key systems with live status on every product.",
       shopTitle: "Browse the catalog",
       shopSubtitle: "Find the perfect key for your game.",
-      announcement: "🎉 20% off all lifetime keys this week — use code FOREVER",
+      announcement: "🎉 20% off all lifetime keys this week - use code FOREVER",
       footerNote: "For educational use. Play responsibly.",
     },
     background: {

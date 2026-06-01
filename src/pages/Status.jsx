@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz — Status Page (rebuilt)
+/* CheapKeyz - Status Page (rebuilt)
  *
  * Live operational status for every product + the Roblox environment.
  * Signature elements: live-monitor terminal panel, 90-day uptime bars,
@@ -149,7 +149,7 @@ function MonitorPanel({ robloxVersion, counts, total, avgUptime, lastUpdate }) {
   );
 }
 
-/* ---- one service row (DRY — used for every status) ---- */
+/* ---- one service row (DRY - used for every status) ---- */
 function ServiceRow({ p, st, history, expanded, onToggle }) {
   const meta = STATUS_META[st.status];
   const up = uptimePct(history);
@@ -423,7 +423,7 @@ function Status({ go }) {
             </div>
           </div>
 
-          {/* right — live monitor terminal */}
+          {/* right - live monitor terminal */}
           <div className="fade-up">
             <MonitorPanel robloxVersion={robloxVersion} counts={counts} total={total} avgUptime={avgUptime} lastUpdate={lastUpdate} />
           </div>
@@ -481,7 +481,7 @@ function Status({ go }) {
             <div className="eyebrow" style={{ marginBottom: 8 }}>Incident history</div>
             <h2 className="display" style={{ fontSize: 26 }}>Recent activity</h2>
             <p className="muted" style={{ fontSize: 14, lineHeight: 1.6, marginTop: 14, maxWidth: 280 }}>
-              Every patch, outage and recovery — logged as it happens. We aim to post the first update within minutes of detection.
+              Every patch, outage and recovery - logged as it happens. We aim to post the first update within minutes of detection.
             </p>
             <div className="card" style={{ padding: 16, marginTop: 20 }}>
               <div className="row between">

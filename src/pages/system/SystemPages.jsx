@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz — Maintenance & 404 pages
+/* CheapKeyz - Maintenance & 404 pages
    Full-screen states matching the CheapKeyz dark aesthetic.
 */
 
@@ -16,7 +16,7 @@ function Maintenance({ go }) {
         <div className="sys-eyebrow">Status · Temporarily offline</div>
         <h1 className="sys-title">We’re tuning things up.</h1>
         <p className="sys-sub">
-          CheapKeyz is down for scheduled maintenance. We’re pushing updates to keep every key undetected — this usually takes under an hour.
+          CheapKeyz is down for scheduled maintenance. We’re pushing updates to keep every key undetected - this usually takes under an hour.
         </p>
 
         <div className="sys-card">
@@ -30,7 +30,7 @@ function Maintenance({ go }) {
 
         <div className="sys-actions">
           <a className="btn btn-accent" href="https://discord.gg/cheapkeyz" target="_blank" rel="noopener noreferrer">
-            <svg width="17" height="17" viewBox="0 0 127 96" fill="currentColor"><path d="M107.7 8.07A105 105 0 0 0 81.47 0a72 72 0 0 0-3.36 6.83 97.7 97.7 0 0 0-29.11 0A72 72 0 0 0 45.64 0 105.9 105.9 0 0 0 19.39 8.09C2.79 32.65-1.71 56.6.54 80.21A105.7 105.7 0 0 0 32.71 96.36a77.7 77.7 0 0 0 6.89-11.11 68 68 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a77 77 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.7 68.7 0 0 1-10.87 5.22 77 77 0 0 0 6.89 11.1 105 105 0 0 0 32.18-16.14c2.64-27.38-4.51-51.11-18.9-72.17ZM42.45 65.69C36.18 65.69 31 60.55 31 53.88s5-11.8 11.47-11.8S54 47.16 53.89 53.88s-5.05 11.81-11.44 11.81Zm42.24 0c-6.28 0-11.44-5.14-11.44-11.81s5-11.8 11.44-11.8S96.23 47.16 96.12 53.88s-5.04 11.81-11.43 11.81Z"/></svg>
+<Icon name="discord" size={17} />
             Get live updates on Discord
           </a>
           <button className="btn btn-outline" onClick={() => go("home")}>Try again</button>

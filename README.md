@@ -36,9 +36,11 @@ Copy `.env.example` to `.env` and fill in:
 ```env
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
 ```
 
-Only use the public anon key in the frontend. Never put a Supabase service role key in Vite env vars.
+Only `VITE_*` variables are exposed to the frontend. `SUPABASE_SERVICE_ROLE_KEY` is used only by Vercel API functions in `/api`; never rename it to `VITE_*`.
 
 ## Supabase
 
@@ -65,17 +67,22 @@ Apply the schema in your Supabase SQL editor or through your preferred Supabase 
 ```bash
 npm install
 npm run dev
+npm run dev:vercel
 npm run build
 npm run preview
 ```
 
 `npm run build` runs TypeScript project checks and creates the Vite production build in `dist/`.
 
+Use `npm run dev` for frontend-only work. Use `npm run dev:vercel` when you need `/api` routes and dashboard database writes locally.
+
 ## Data Flow
 
-`src/lib/cheapkeyz-data.ts` loads Supabase data and normalizes it into the existing `window.CK` shape used by the ported UI. The app waits for that load in `src/app/App.jsx` before rendering pages.
+`src/lib/cheapkeyz-data.ts` calls `/api/store` and normalizes the response into the existing `window.CK` shape used by the ported UI. The app waits for that load in `src/app/App.jsx` before rendering pages.
 
-Dashboard product and settings edits call the Supabase save helpers in the same data layer.
+Dashboard product and settings edits call `/api/admin`, which uses the Supabase service role key server-side. Writes require a logged-in Supabase user that exists in `admin_members`.
+
+To make yourself an admin, insert your Supabase `auth.users.id` or Discord provider id into `admin_members` after applying the schema. The browser never receives the service role key.
 
 ## Deployment
 
