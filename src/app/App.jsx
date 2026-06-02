@@ -64,6 +64,38 @@ function hexA(hex, a) {
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
+function hexLuminance(hex) {
+  if (!hex || hex[0] !== "#") return null;
+  const n = hex.length === 4 ? hex.replace(/#(.)(.)(.)/, "#$1$1$2$2$3$3") : hex;
+  const channels = [n.slice(1, 3), n.slice(3, 5), n.slice(5, 7)].map((v) => {
+    const c = parseInt(v, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(a, b) {
+  const la = hexLuminance(a);
+  const lb = hexLuminance(b);
+  if (la == null || lb == null) return 7;
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function accentInkFor(...stops) {
+  const whiteScore = Math.min(...stops.map((stop) => contrastRatio("#ffffff", stop)));
+  const darkScore = Math.min(...stops.map((stop) => contrastRatio("#111318", stop)));
+  return darkScore > whiteScore ? "#111318" : "#ffffff";
+}
+
+function patternOpacityFor(bg) {
+  const requested = Math.max(0, Number(bg.patternOpacity || 0));
+  const size = Math.max(1, Number(bg.patternSize || 22));
+  const densityCap = Math.min(0.16, Math.max(0.06, size / 90));
+  return Math.min(requested, densityCap);
+}
+
 function bgCSS(bg) {
   const { type, color1, color2, color3, gradientAngle, radialPos, imageUrl, imageDim } = bg;
   const posMap = { top: "50% 0%", center: "50% 50%", bottom: "50% 100%", left: "0% 50%", right: "100% 50%" };
@@ -83,7 +115,8 @@ function bgCSS(bg) {
 function patternCSS(bg) {
   const { pattern, patternColor, patternSize, patternOpacity } = bg;
   if (!pattern || pattern === "none") return null;
-  const col = hexA(patternColor, patternOpacity);
+  const opacity = patternOpacityFor(bg);
+  const col = hexA(patternColor, opacity);
   const s = patternSize;
   const map = {
     dots: { backgroundImage: `radial-gradient(${col} 1.5px, transparent 1.5px)`, backgroundSize: `${s}px ${s}px` },
@@ -95,7 +128,7 @@ function patternCSS(bg) {
     checker: { backgroundImage: `conic-gradient(${col} 25%, transparent 0 50%, ${col} 0 75%, transparent 0)`, backgroundSize: `${s}px ${s}px` },
     plus: { backgroundImage: `linear-gradient(${col} 2px, transparent 2px), linear-gradient(90deg, ${col} 2px, transparent 2px)`, backgroundSize: `${s}px ${s}px`, backgroundPosition: "center" },
     waves: { backgroundImage: `radial-gradient(circle at 50% 100%, transparent ${s / 2.4}px, ${col} ${s / 2.4}px, ${col} ${s / 2.2}px, transparent ${s / 2.2}px)`, backgroundSize: `${s}px ${s}px` },
-    noise: { backgroundImage: NOISE_URI, opacity: Math.min(1, patternOpacity * 4) },
+    noise: { backgroundImage: NOISE_URI, opacity: Math.min(0.45, opacity * 3) },
   };
   return map[pattern] || null;
 }
@@ -132,6 +165,7 @@ function appearanceVars(app) {
   const radius = Number(fx.radius || t.radius || 14);
   const shadow = Number(fx.shadowDepth || 50);
   const glow = Number(fx.glowIntensity || 50);
+  const accentInk = accentInkFor(c.accentBright, c.accent, c.accentDim);
   return {
     "--font": t.fontFamily,
     "--bg": c.bg,
@@ -149,6 +183,8 @@ function appearanceVars(app) {
     "--accent": c.accent,
     "--accent-hi": c.accentBright,
     "--accent-dim": c.accentDim,
+    "--accent-ink": accentInk,
+    "--accent-ink-muted": hexA(accentInk, 0.76),
     "--accent-soft": hexA(c.accent, 0.14),
     "--accent-line": hexA(c.accent, 0.4),
     "--accent-glow": hexA(c.accent, 0.18 + glow / 260),

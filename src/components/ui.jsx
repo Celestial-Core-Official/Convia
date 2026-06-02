@@ -458,7 +458,7 @@ function Footer({ go, openDashboard }) {
           .dbg-btn { font-family: var(--mono); font-size: 10.5px; padding: 5px 10px; border-radius: var(--r-xs); border: 1px dashed var(--border-soft); background: transparent; color: var(--text-4); cursor: pointer; transition: all 0.15s var(--ease); }
           .dbg-btn:hover { color: var(--text-2); border-color: var(--border); }
           .dbg-btn-accent { border-style: solid; border-color: var(--accent-line); color: var(--accent-hi); background: var(--accent-soft); }
-          .dbg-btn-accent:hover { color: #fff; background: var(--accent); border-color: var(--accent); }
+          .dbg-btn-accent:hover { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
         `}</style>
       </div>
     </footer>

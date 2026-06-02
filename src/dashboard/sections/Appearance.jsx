@@ -208,12 +208,9 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
             <div className="dsh-field">
               <label className="dsh-label">Font family</label>
               <select className="dsh-select" value={t.fontFamily} onChange={(e) => set("typography", "fontFamily", e.target.value)}>
-                <option value="Geist, system-ui, sans-serif">Geist (default)</option>
-                <option value="'Inter', system-ui, sans-serif">Inter</option>
-                <option value="'Helvetica Neue', Helvetica, sans-serif">Helvetica</option>
-                <option value="'Space Grotesk', sans-serif">Space Grotesk</option>
-                <option value="Georgia, 'Times New Roman', serif">Georgia (serif)</option>
-                <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
+                {fontFamilyOptions.map((font) => (
+                  <option key={font.value} value={font.value}>{font.label}</option>
+                ))}
               </select>
             </div>
             {[
@@ -363,7 +360,7 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
                     <div><div className="app-color-label">Pattern color</div><div className="app-color-swatch"><span className="app-color-chip" style={{ background: bg.patternColor }}><input type="color" value={bg.patternColor} onChange={(e) => set("background", "patternColor", e.target.value)} /></span><span className="app-color-hex">{bg.patternColor}</span></div></div>
                   </div>
                   <div className="app-slider-row"><div className="app-slider-head"><span className="app-slider-name">Scale</span><span className="app-slider-val">{bg.patternSize}px</span></div><input className="app-range" type="range" min="8" max="60" value={bg.patternSize} onChange={(e) => set("background", "patternSize", parseInt(e.target.value))} /></div>
-                  <div className="app-slider-row"><div className="app-slider-head"><span className="app-slider-name">Opacity</span><span className="app-slider-val">{Math.round(bg.patternOpacity * 100)}%</span></div><input className="app-range" type="range" min="0" max="0.4" step="0.01" value={bg.patternOpacity} onChange={(e) => set("background", "patternOpacity", parseFloat(e.target.value))} /></div>
+                  <div className="app-slider-row"><div className="app-slider-head"><span className="app-slider-name">Opacity</span><span className="app-slider-val">{Math.round(bg.patternOpacity * 100)}%</span></div><input className="app-range" type="range" min="0" max="0.18" step="0.01" value={Math.min(bg.patternOpacity, 0.18)} onChange={(e) => set("background", "patternOpacity", parseFloat(e.target.value))} /></div>
                 </>
               )}
             </div>
@@ -512,7 +509,7 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
               <div className="app-prev-h1" style={{ fontSize: t.headingSize * 0.62, letterSpacing: t.letterSpacing + "em", color: fx.neonText ? c.accentBright : c.text, textShadow: fx.neonText ? `0 0 ${8 + fx.glowIntensity / 5}px ${hexA(c.accent, 0.8)}` : "none" }}>{txt.heroTitle}</div>
               <div className="app-prev-p" style={{ fontSize: t.bodySize * 0.92, color: c.textSecondary, lineHeight: t.lineHeight }}>{txt.heroSubtitle}</div>
               <div className="app-prev-btns">
-                <span className="app-prev-btn" style={{ background: c.accent, color: "#fff", borderRadius: fx.radius * 0.7, boxShadow: fx.glowButtons ? `0 6px ${10 + fx.glowIntensity / 3}px -6px ${hexA(c.accent, 0.4 + fx.glowIntensity / 150)}` : "none" }}>Get started</span>
+                <span className="app-prev-btn" style={{ background: c.accent, color: accentInkFor(c.accent, c.accentBright, c.accentDim), borderRadius: fx.radius * 0.7, boxShadow: fx.glowButtons ? `0 6px ${10 + fx.glowIntensity / 3}px -6px ${hexA(c.accent, 0.4 + fx.glowIntensity / 150)}` : "none" }}>Get started</span>
                 <span className="app-prev-btn" style={{ background: c.surface2, color: c.text, borderRadius: fx.radius * 0.7, border: `${fx.borderWidth}px solid ${fx.gradientBorders ? hexA(c.accent, 0.5) : c.border}` }}>Browse</span>
               </div>
               <div className="app-prev-tile" style={{ background: c.surface, border: `${fx.borderWidth}px solid ${fx.gradientBorders ? hexA(c.accent, 0.4) : c.border}`, borderRadius: fx.radius, boxShadow: `0 ${6 + fx.shadowDepth / 6}px ${14 + fx.shadowDepth / 4}px -10px rgba(0,0,0,${0.2 + fx.shadowDepth / 300})` }}>
@@ -540,6 +537,38 @@ function hexA(hex, a) {
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
+function hexLuminance(hex) {
+  if (!hex || hex[0] !== "#") return null;
+  const n = hex.length === 4 ? hex.replace(/#(.)(.)(.)/, "#$1$1$2$2$3$3") : hex;
+  const channels = [n.slice(1, 3), n.slice(3, 5), n.slice(5, 7)].map((v) => {
+    const c = parseInt(v, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastRatio(a, b) {
+  const la = hexLuminance(a);
+  const lb = hexLuminance(b);
+  if (la == null || lb == null) return 7;
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function accentInkFor(...stops) {
+  const whiteScore = Math.min(...stops.map((stop) => contrastRatio("#ffffff", stop)));
+  const darkScore = Math.min(...stops.map((stop) => contrastRatio("#111318", stop)));
+  return darkScore > whiteScore ? "#111318" : "#ffffff";
+}
+
+function patternOpacityFor(bg) {
+  const requested = Math.max(0, Number(bg.patternOpacity || 0));
+  const size = Math.max(1, Number(bg.patternSize || 22));
+  const densityCap = Math.min(0.16, Math.max(0.06, size / 90));
+  return Math.min(requested, densityCap);
+}
+
 /* ---- gradient presets ---- */
 const gradientPresets = [
   { name: "Charcoal", c1: "#161519", c2: "#1f1e24" },
@@ -554,6 +583,29 @@ const gradientPresets = [
   { name: "Indigo", c1: "#0a0e2a", c2: "#1e1b4b", c3: "#4f46e5" },
   { name: "Slate", c1: "#0f1419", c2: "#1e293b", c3: "#475569" },
   { name: "Cosmos", c1: "#0d0221", c2: "#240046", c3: "#5a189a" },
+];
+
+const fontFamilyOptions = [
+  { label: "Geist (default)", value: "Geist, system-ui, sans-serif" },
+  { label: "Inter", value: "'Inter', system-ui, sans-serif" },
+  { label: "Manrope", value: "'Manrope', system-ui, sans-serif" },
+  { label: "Sora", value: "'Sora', system-ui, sans-serif" },
+  { label: "Outfit", value: "'Outfit', system-ui, sans-serif" },
+  { label: "Plus Jakarta Sans", value: "'Plus Jakarta Sans', system-ui, sans-serif" },
+  { label: "DM Sans", value: "'DM Sans', system-ui, sans-serif" },
+  { label: "Urbanist", value: "'Urbanist', system-ui, sans-serif" },
+  { label: "Space Grotesk", value: "'Space Grotesk', system-ui, sans-serif" },
+  { label: "IBM Plex Sans", value: "'IBM Plex Sans', system-ui, sans-serif" },
+  { label: "Work Sans", value: "'Work Sans', system-ui, sans-serif" },
+  { label: "Montserrat", value: "'Montserrat', system-ui, sans-serif" },
+  { label: "Poppins", value: "'Poppins', system-ui, sans-serif" },
+  { label: "Playfair Display (serif)", value: "'Playfair Display', Georgia, serif" },
+  { label: "Lora (serif)", value: "'Lora', Georgia, serif" },
+  { label: "Merriweather (serif)", value: "'Merriweather', Georgia, serif" },
+  { label: "Georgia (serif)", value: "Georgia, 'Times New Roman', serif" },
+  { label: "JetBrains Mono", value: "'JetBrains Mono', ui-monospace, monospace" },
+  { label: "Fira Code", value: "'Fira Code', ui-monospace, monospace" },
+  { label: "Helvetica", value: "'Helvetica Neue', Helvetica, sans-serif" },
 ];
 
 /* ---- background CSS from config ---- */
@@ -577,7 +629,8 @@ function bgCSS(bg) {
 function patternCSS(bg) {
   const { pattern, patternColor, patternSize, patternOpacity } = bg;
   if (!pattern || pattern === "none") return null;
-  const col = hexA(patternColor, patternOpacity);
+  const opacity = patternOpacityFor(bg);
+  const col = hexA(patternColor, opacity);
   const s = patternSize;
   const map = {
     dots: { backgroundImage: `radial-gradient(${col} 1.5px, transparent 1.5px)`, backgroundSize: `${s}px ${s}px` },
@@ -589,7 +642,7 @@ function patternCSS(bg) {
     checker: { backgroundImage: `conic-gradient(${col} 25%, transparent 0 50%, ${col} 0 75%, transparent 0)`, backgroundSize: `${s}px ${s}px` },
     plus: { backgroundImage: `linear-gradient(${col} 2px, transparent 2px), linear-gradient(90deg, ${col} 2px, transparent 2px)`, backgroundSize: `${s}px ${s}px`, backgroundPosition: "center" },
     waves: { backgroundImage: `radial-gradient(circle at 50% 100%, transparent ${s / 2.4}px, ${col} ${s / 2.4}px, ${col} ${s / 2.2}px, transparent ${s / 2.2}px)`, backgroundSize: `${s}px ${s}px` },
-    noise: { backgroundImage: NOISE_URI, opacity: Math.min(1, patternOpacity * 4) },
+    noise: { backgroundImage: NOISE_URI, opacity: Math.min(0.45, opacity * 3) },
   };
   return map[pattern] || null;
 }

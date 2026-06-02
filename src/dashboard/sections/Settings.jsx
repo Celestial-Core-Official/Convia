@@ -84,7 +84,7 @@ function DashSettings() {
         .setg-pay:hover { border-color: var(--border-strong); }
         .setg-pay.on { background: var(--accent-soft); border-color: var(--accent-line); }
         .setg-pay-box { width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--border-strong); display: grid; place-items: center; flex-shrink: 0; }
-        .setg-pay.on .setg-pay-box { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .setg-pay.on .setg-pay-box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
         .setg-pay-name { font-size: 12.5px; font-weight: 500; }
 
         .setg-admins { display: flex; flex-direction: column; gap: 8px; }

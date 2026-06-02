@@ -78,9 +78,9 @@ function VersionPanel({ versions }) {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0 }}>
+      <div className="st-version-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0 }}>
         {rows.map((r, i) => (
-          <div key={r.key} style={{ padding: "16px 20px", borderBottom: i < 2 ? "1px solid var(--border-soft)" : "none", borderRight: i % 2 === 0 ? "1px solid var(--border-soft)" : "none" }}>
+          <div className="st-version-row" key={r.key} style={{ padding: "16px 20px", borderBottom: i < 2 ? "1px solid var(--border-soft)" : "none", borderRight: i % 2 === 0 ? "1px solid var(--border-soft)" : "none" }}>
             <div className="row gap-sm" style={{ marginBottom: 8 }}>
               <span style={{ width: 28, height: 28, borderRadius: 8, display: "grid", placeItems: "center", background: "var(--surface-2)", border: "1px solid var(--border-soft)", color: "var(--accent-hi)" }}>
                 <Icon name={r.icon} size={15} />
@@ -210,6 +210,9 @@ function Status({ go }) {
         .seg-btn { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; padding: 7px 14px; border-radius: var(--r-xs); color: var(--text-3); background: transparent; transition: all 0.15s var(--ease); }
         .seg-btn.on { color: var(--text); background: var(--surface-2); }
         .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+        .st-hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 48px; align-items: center; }
+        .st-hero-panel { min-width: 0; }
+        .st-refresh-row { display: flex; }
         .st-tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
         .st-filter { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-sm); }
         .st-free { border: 1px solid var(--border-soft); background: var(--surface); }
@@ -219,12 +222,26 @@ function Status({ go }) {
         .st-icbtn:hover { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }
         .skeleton { background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%); background-size: 200% 100%; animation: stShimmer 1.3s var(--ease) infinite; }
         @keyframes stShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        @media (max-width: 900px) {
+          .st-hero-grid { grid-template-columns: 1fr !important; gap: 30px !important; }
+          .st-hero-panel { width: 100%; max-width: 100%; }
+          .st-tools { justify-content: flex-start; align-items: stretch; width: 100%; }
+          .st-search { width: 100%; min-width: 0; }
+          .st-filter { width: 100%; overflow-x: auto; }
+          .seg-btn { flex: 0 0 auto; }
+        }
+        @media (max-width: 560px) {
+          .st-refresh-row { flex-wrap: wrap; }
+          .st-version-grid { grid-template-columns: 1fr !important; }
+          .st-version-row { border-right: none !important; border-bottom: 1px solid var(--border-soft) !important; }
+          .st-version-row:last-child { border-bottom: none !important; }
+        }
       `}</style>
 
       {/* ============ HERO ============ */}
       <section style={{ position: "relative", overflow: "hidden", paddingTop: 64, paddingBottom: 48 }}>
         <div className="glow-violet" style={{ width: 560, height: 380, top: -160, right: -60, opacity: 0.38 }} />
-        <div className="container" style={{ position: "relative", display: "grid", gridTemplateColumns: "1.05fr 0.95fr", gap: 48, alignItems: "center" }}>
+        <div className="container st-hero-grid" style={{ position: "relative" }}>
           <div className="fade-up">
             <div className="row gap-sm" style={{ marginBottom: 18 }}>
               <span className="eyebrow">Roblox status</span>
@@ -237,7 +254,7 @@ function Status({ go }) {
             <p className="muted" style={{ fontSize: 16, lineHeight: 1.6, marginTop: 18, maxWidth: 460 }}>
               Live executor + Roblox version tracking, pulled straight from WhatExploitsAreOnline. {counts.working} working - {counts.notUpdated} not updated - {counts.detected} detected.
             </p>
-            <div className="row gap" style={{ marginTop: 26, alignItems: "center" }}>
+            <div className="row gap st-refresh-row" style={{ marginTop: 26, alignItems: "center" }}>
               <button className="btn btn-ghost" onClick={refresh}>
                 <span style={{ display: "inline-flex", transition: "transform 0.6s var(--ease)", transform: spinning ? "rotate(360deg)" : "none" }}>
                   <Icon name="refresh" size={15} />
@@ -251,7 +268,7 @@ function Status({ go }) {
             </div>
           </div>
 
-          <div className="fade-up">
+          <div className="fade-up st-hero-panel">
             {error && !data
               ? <div className="card" style={{ padding: 22 }}>
                   <div className="row gap-sm" style={{ color: "var(--warn)" }}><Icon name="bolt" size={16} /> <b>Status feed unavailable</b></div>

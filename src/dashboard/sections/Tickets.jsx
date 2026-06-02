@@ -111,14 +111,14 @@ function DashTickets() {
         .tkt-msg-av { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #fff; flex-shrink: 0; }
         .tkt-bubble { padding: 12px 15px; border-radius: 14px; font-size: 13.5px; line-height: 1.55; }
         .tkt-msg.user .tkt-bubble { background: var(--surface-2); border: 1px solid var(--border-soft); border-top-left-radius: 4px; }
-        .tkt-msg.admin .tkt-bubble { background: linear-gradient(180deg, var(--accent), var(--accent-dim)); color: #fff; border-top-right-radius: 4px; }
+        .tkt-msg.admin .tkt-bubble { background: linear-gradient(180deg, var(--accent), var(--accent-dim)); color: var(--accent-ink); border-top-right-radius: 4px; }
         .tkt-msg-t { font-family: var(--mono); font-size: 10px; color: var(--text-4); margin-top: 5px; }
         .tkt-msg.admin .tkt-msg-t { text-align: right; }
 
         .tkt-compose { padding: 16px 22px; border-top: 1px solid var(--border-soft); display: flex; gap: 11px; align-items: flex-end; }
         .tkt-compose textarea { flex: 1; resize: none; min-height: 44px; max-height: 120px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text); font-family: inherit; font-size: 13.5px; line-height: 1.5; }
         .tkt-compose textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-        .tkt-send { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--r-sm); background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: #fff; transition: all 0.15s var(--ease); }
+        .tkt-send { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--r-sm); background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: var(--accent-ink); transition: all 0.15s var(--ease); }
         .tkt-send:hover { filter: brightness(1.1); transform: translateY(-1px); }
         .tkt-send:disabled, .tkt-sbtn:disabled { opacity: 0.58; cursor: not-allowed; transform: none; filter: none; }
         .tkt-error { grid-column: 1 / -1; padding: 10px 12px; border-radius: var(--r-sm); color: var(--down); background: var(--down-bg); border: 1px solid color-mix(in srgb, var(--down) 45%, transparent); font-size: 12.5px; }

@@ -411,7 +411,7 @@ function AccountStyles() {
       .acc-thread-msg { max-width: 82%; }
       .acc-thread-msg.user { margin-left: auto; }
       .acc-thread-bubble { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border-soft); font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; }
-      .acc-thread-msg.user .acc-thread-bubble { background: linear-gradient(180deg, var(--accent), var(--accent-dim)); color: #fff; border-color: transparent; }
+      .acc-thread-msg.user .acc-thread-bubble { background: linear-gradient(180deg, var(--accent), var(--accent-dim)); color: var(--accent-ink); border-color: transparent; }
       .acc-thread-time { font-family: var(--mono); font-size: 10.5px; color: var(--text-4); margin-top: 5px; }
       .acc-thread-msg.user .acc-thread-time { text-align: right; }
       .acc-thread-compose { display: flex; gap: 10px; align-items: flex-end; padding: 16px; border-top: 1px solid var(--border-soft); }

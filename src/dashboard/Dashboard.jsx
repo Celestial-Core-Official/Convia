@@ -252,7 +252,7 @@ function DashStyles() {
       .dsh-navbadge {
         margin-left: auto; font-family: var(--mono); font-size: 10.5px; font-weight: 600;
         min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center;
-        background: var(--accent); color: #fff;
+        background: var(--accent); color: var(--accent-ink);
       }
       .dsh-side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 3px; padding-top: 14px; border-top: 1px solid var(--border-soft); }
 
@@ -359,7 +359,7 @@ function DashStyles() {
         display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px;
         border-radius: var(--r-sm); font-size: 13.5px; font-weight: 600; transition: all 0.16s var(--ease); white-space: nowrap;
       }
-      .dsh-btn-accent { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: #fff; box-shadow: 0 1px 0 oklch(1 0 0 / 0.18) inset, 0 8px 22px -10px var(--accent-glow); }
+      .dsh-btn-accent { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: var(--accent-ink); box-shadow: 0 1px 0 oklch(1 0 0 / 0.18) inset, 0 8px 22px -10px var(--accent-glow); }
       .dsh-btn-accent:hover { filter: brightness(1.08); transform: translateY(-1px); }
       .dsh-btn-ghost { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
       .dsh-btn-ghost:hover { background: var(--surface-3); border-color: var(--border-strong); }
