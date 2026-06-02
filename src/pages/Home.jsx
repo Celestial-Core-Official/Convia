@@ -1,7 +1,7 @@
 import React from 'react';
 
 /* CheapKeyz - Home page */
-function Home({ go, openProduct, addToCart }) {
+function Home({ go, openProduct }) {
   const { PRODUCTS, PAYMENTS, FAQ } = window.CK;
   const featured = PRODUCTS.filter((p) =>
     ["velocity", "cipher", "halo", "aurora", "nebula", "zenith", "vortex", "quantum"].includes(p.id)
@@ -27,7 +27,7 @@ function Home({ go, openProduct, addToCart }) {
     <div className="fade-in">
 
       {/* ============ HERO ============ */}
-      <section style={{ position: "relative", overflow: "hidden", paddingTop: 80, paddingBottom: 100 }}>
+      <section className="ck-home-hero" style={{ position: "relative", overflow: "hidden", paddingTop: 80, paddingBottom: 100 }}>
         {/* Grid lines - fade toward center */}
         <div className="grid-lines" style={{
           position: "absolute", inset: 0,
@@ -45,11 +45,11 @@ function Home({ go, openProduct, addToCart }) {
           filter: "blur(28px)", pointerEvents: "none",
         }} />
 
-        <div className="container" style={{ position: "relative", display: "grid", gridTemplateColumns: "1.1fr 0.9fr", gap: 52, alignItems: "center" }}>
+        <div className="container ck-home-hero-grid" style={{ position: "relative", display: "grid", gridTemplateColumns: "1.1fr 0.9fr", gap: 52, alignItems: "center" }}>
 
           {/* ---- Left copy ---- */}
           <div className="fade-up">
-            <div className="row gap-sm" style={{ marginBottom: 24 }}>
+            <div className="row gap-sm ck-home-badges" style={{ marginBottom: 24 }}>
               <span className="badge badge-accent"><Sparkle size={11} color="var(--accent-hi)" /> Trusted by 42,000+ players</span>
               <span className="status ok" style={{ fontSize: 12.5 }}><span className="dot" /> All systems operational</span>
             </div>
@@ -68,7 +68,7 @@ function Home({ go, openProduct, addToCart }) {
               Buy a key, get it instantly, and start running scripts in under a minute.
             </p>
 
-            <div className="row" style={{ gap: 12, marginTop: 32 }}>
+            <div className="row ck-home-actions" style={{ gap: 12, marginTop: 32 }}>
               <button className="btn btn-accent btn-lg" onClick={() => go("shop")}>
                 Browse the shop <Icon name="arrow" size={17} />
               </button>
@@ -82,7 +82,7 @@ function Home({ go, openProduct, addToCart }) {
             </div>
 
             {/* Stats row */}
-            <div style={{ display: "flex", marginTop: 48, gap: 0 }}>
+            <div className="ck-home-stats" style={{ display: "flex", marginTop: 48, gap: 0 }}>
               {stats.map((s, i) => (
                 <div key={s.l} style={{
                   paddingRight: 26, marginRight: 26,
@@ -96,7 +96,7 @@ function Home({ go, openProduct, addToCart }) {
           </div>
 
           {/* ---- Right hero panel ---- */}
-          <div className="fade-up" style={{ position: "relative" }}>
+          <div className="fade-up ck-home-panel" style={{ position: "relative" }}>
             <HeroPanel openProduct={openProduct} />
           </div>
         </div>
@@ -114,7 +114,7 @@ function Home({ go, openProduct, addToCart }) {
 
       {/* ============ TRUST ROW ============ */}
       <section className="container" style={{ paddingBottom: 32 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
+        <div className="ck-home-trust-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
           {trust.map((t, i) => (
             <Reveal key={t.h} y={28} delay={i * 80} style={{ height: "100%" }}>
               <div className="card" style={{ padding: "22px 20px", height: "100%" }}>
@@ -138,7 +138,7 @@ function Home({ go, openProduct, addToCart }) {
 
       {/* ============ PRODUCT GRID ============ */}
       <section className="container section" style={{ paddingTop: 76 }}>
-        <Reveal className="row between" style={{ marginBottom: 32, alignItems: "flex-end", display: "flex" }}>
+        <Reveal className="row between ck-section-head" style={{ marginBottom: 32, alignItems: "flex-end", display: "flex" }}>
           <div>
             <div className="eyebrow" style={{ marginBottom: 10 }}>The catalog</div>
             <h2 className="display" style={{ fontSize: 36 }}>Most wanted keys</h2>
@@ -148,10 +148,10 @@ function Home({ go, openProduct, addToCart }) {
           </button>
         </Reveal>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
+        <div className="ck-home-products-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
           {(featured.length ? featured : PRODUCTS).map((p, i) => (
             <Reveal key={p.id} y={32} delay={(i % 4) * 75} style={{ height: "100%" }}>
-              <ProductCard p={p} index={i} onOpen={openProduct} onAdd={addToCart} />
+              <ProductCard p={p} index={i} onOpen={openProduct} />
             </Reveal>
           ))}
         </div>
@@ -172,7 +172,7 @@ function Home({ go, openProduct, addToCart }) {
               <div className="eyebrow" style={{ marginBottom: 10 }}>How it works</div>
               <h2 className="display" style={{ fontSize: 34, marginBottom: 40 }}>Three steps to running.</h2>
             </Reveal>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 32 }}>
+            <div className="ck-home-steps-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 32 }}>
               {[
                 { n: "01", h: "Pick your key",  t: "Choose a product and a duration - from a 1-day pass to lifetime access." },
                 { n: "02", h: "Pay your way",   t: "Card, PayPal, crypto or Robux. Checkout takes under thirty seconds." },
@@ -191,7 +191,7 @@ function Home({ go, openProduct, addToCart }) {
 
       {/* ============ FAQ ============ */}
       <section className="container section" style={{ paddingTop: 0, paddingBottom: 100 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "0.8fr 1.2fr", gap: 52 }}>
+        <div className="ck-home-faq-grid" style={{ display: "grid", gridTemplateColumns: "0.8fr 1.2fr", gap: 52 }}>
           <Reveal>
             <div className="eyebrow" style={{ marginBottom: 10 }}>FAQ</div>
             <h2 className="display" style={{ fontSize: 34 }}>Questions, answered.</h2>

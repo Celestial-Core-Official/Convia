@@ -1,4 +1,10 @@
 import { supabase } from "./supabase";
+import {
+  normalizePaymentSettings,
+  paymentBadgesFromSettings,
+  serializePaymentSettings,
+} from "./payments-model.js";
+import { normalizeProductsForStore } from "./product-model.js";
 
 export type CheapKeyzStore = {
   IS_ADMIN?: boolean;
@@ -23,8 +29,8 @@ export const emptyStore = (): CheapKeyzStore => ({
   FAQ: [],
   SETTINGS: {
     general: { storeName: "CheapKeyz", tagline: "", supportEmail: "", currency: "USD ($)" },
-    store: { redirectUrl: "", maintenance: false, showStock: false, showStatus: true },
-    payments: {},
+    store: { maintenance: false, showStock: false, showStatus: true },
+    payments: normalizePaymentSettings(),
     discord: { invite: "", clientId: "", gateDashboard: true },
   },
   APPEARANCE: {},
@@ -88,14 +94,31 @@ function hydrateFromCache() {
   try {
     const raw = localStorage.getItem(CK_CACHE_KEY);
     if (!raw) return;
-    window.CK = { ...emptyStore(), ...JSON.parse(raw) };
+    window.CK = normalizeStore(JSON.parse(raw));
   } catch {
     /* corrupt cache — ignore and load fresh */
   }
 }
 
+function normalizeStore(store: Partial<CheapKeyzStore> = {}) {
+  const defaults = emptyStore();
+  const merged = { ...defaults, ...store };
+  const rawSettings = { ...defaults.SETTINGS, ...(merged.SETTINGS || {}) };
+  const { redirectUrl: _legacyRedirectUrl, ...storeSettings } = rawSettings.store || {};
+  const settings = {
+    ...rawSettings,
+    store: { ...defaults.SETTINGS.store, ...storeSettings },
+  };
+  const paymentSettings = normalizePaymentSettings(settings.payments ?? merged.PAYMENTS);
+
+  merged.SETTINGS = { ...settings, payments: paymentSettings };
+  merged.PAYMENTS = paymentBadgesFromSettings(paymentSettings);
+  merged.PRODUCTS = normalizeProductsForStore(merged.PRODUCTS);
+  return merged;
+}
+
 function applyStore(store: CheapKeyzStore) {
-  window.CK = { ...emptyStore(), ...store };
+  window.CK = normalizeStore(store);
   writeCache(window.CK);
   return window.CK;
 }
@@ -128,11 +151,17 @@ export async function bootstrapFirstOwner(): Promise<void> {
 
 export async function saveSiteSettings(settings: any, appearance?: any) {
   try {
+    const { redirectUrl: _legacyRedirectUrl, ...storeSettings } = settings?.store || {};
+    const normalizedSettings = {
+      ...settings,
+      store: storeSettings,
+      payments: serializePaymentSettings(settings?.payments),
+    };
     const data = await apiJson("/api/dashboard", {
       method: "POST",
       body: JSON.stringify({
         action: "save-settings",
-        settings,
+        settings: normalizedSettings,
         appearance: appearance || window.CK?.APPEARANCE || {},
       }),
     });
@@ -192,6 +221,45 @@ export async function saveAdmins(admins: any[]) {
   }
 }
 
+export async function createTicket(ticket: { subject: string; message: string; productId?: string; priority?: string }) {
+  try {
+    const data = await apiJson("/api/dashboard", {
+      method: "POST",
+      body: JSON.stringify({ action: "create-ticket", ...ticket }),
+    });
+    if (data.store) applyStore(data.store);
+    return { error: null, ticketId: data.ticketId };
+  } catch (error) {
+    return { error };
+  }
+}
+
+export async function replyToTicket(ticketId: number | string, message: string) {
+  try {
+    const data = await apiJson("/api/dashboard", {
+      method: "POST",
+      body: JSON.stringify({ action: "reply-ticket", ticketId, message }),
+    });
+    if (data.store) applyStore(data.store);
+    return { error: null };
+  } catch (error) {
+    return { error };
+  }
+}
+
+export async function setTicketStatus(ticketId: number | string, status: "open" | "pending" | "closed") {
+  try {
+    const data = await apiJson("/api/dashboard", {
+      method: "POST",
+      body: JSON.stringify({ action: "set-ticket-status", ticketId, status }),
+    });
+    if (data.store) applyStore(data.store);
+    return { error: null };
+  } catch (error) {
+    return { error };
+  }
+}
+
 declare global {
   interface Window {
     CK: CheapKeyzStore;
@@ -203,10 +271,24 @@ declare global {
       saveProducts: typeof saveProducts;
       saveAdmins: typeof saveAdmins;
       uploadProductImage: typeof uploadProductImage;
+      createTicket: typeof createTicket;
+      replyToTicket: typeof replyToTicket;
+      setTicketStatus: typeof setTicketStatus;
     };
   }
 }
 
 window.CK = window.CK || emptyStore();
 hydrateFromCache(); // paint last-known storefront + theme on first render
-window.CKData = { loadCheapKeyzStore, bootstrapFirstOwner, saveSiteSettings, saveAppearance, saveProducts, saveAdmins, uploadProductImage };
+window.CKData = {
+  loadCheapKeyzStore,
+  bootstrapFirstOwner,
+  saveSiteSettings,
+  saveAppearance,
+  saveProducts,
+  saveAdmins,
+  uploadProductImage,
+  createTicket,
+  replyToTicket,
+  setTicketStatus,
+};

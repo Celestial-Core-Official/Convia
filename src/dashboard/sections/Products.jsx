@@ -1,5 +1,7 @@
 ﻿import React from 'react';
 
+import { normalizeProductCheckout } from "../../lib/product-model.js";
+
 /* CheapKeyz - Admin · Products manager (v2)
    Grid list + full-page product editor.
    Editable: identity, copy, platforms/arch, status, stats, visibility,
@@ -53,6 +55,7 @@ function DashProducts() {
       platform: ["Windows"], arch: "x64", status: "ok", statusLabel: "Undetected",
       rating: 5.0, sales: 0, tagline: "Short one-line description…",
       about: "Full product description goes here.",
+      checkoutUrl: "",
       features: ["Feature one", "Feature two"],
       keys: [{ label: "1 Month", price: 9.99, best: true }],
     });
@@ -144,22 +147,25 @@ function DashProducts() {
 
 /* ---------- normalize a product into the editor shape ---------- */
 function normalize(p) {
+  const product = normalizeProductCheckout(p);
   return {
-    id: p.id,
-    name: p.name ?? "Untitled",
-    tier: p.tier ?? "EXECUTOR",
-    category: p.category ?? "Executors",
-    platform: Array.isArray(p.platform) ? p.platform : (p.platform ? String(p.platform).split(",").map((s) => s.trim()) : ["Windows"]),
-    arch: p.arch ?? "x64",
-    status: p.status ?? "ok",
-    statusLabel: p.statusLabel ?? "Undetected",
-    rating: p.rating ?? 5.0,
-    sales: p.sales ?? 0,
-    tagline: p.tagline ?? "",
-    about: p.about ?? "",
-    imageUrl: p.imageUrl ?? "",
-    features: Array.isArray(p.features) ? p.features : [],
-    keys: (Array.isArray(p.keys) ? p.keys : []).map((k) => ({
+    id: product.id,
+    name: product.name ?? "Untitled",
+    tier: product.tier ?? "EXECUTOR",
+    category: product.category ?? "Executors",
+    platform: Array.isArray(product.platform) ? product.platform : (product.platform ? String(product.platform).split(",").map((s) => s.trim()) : ["Windows"]),
+    arch: product.arch ?? "x64",
+    status: product.status ?? "ok",
+    statusLabel: product.statusLabel ?? "Undetected",
+    rating: product.rating ?? 5.0,
+    sales: product.sales ?? 0,
+    tagline: product.tagline ?? "",
+    about: product.about ?? "",
+    imageUrl: product.imageUrl ?? "",
+    checkoutUrl: product.checkoutUrl,
+    metadata: product.metadata || {},
+    features: Array.isArray(product.features) ? product.features : [],
+    keys: (Array.isArray(product.keys) ? product.keys : []).map((k) => ({
       label: k.label ?? "Plan",
       price: k.price ?? 0,
       compareAt: k.compareAt ?? null,
@@ -268,6 +274,10 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
                   <input className="dsh-input" placeholder="…or paste an image URL" value={p.imageUrl || ""} onChange={(e) => set("imageUrl", e.target.value)} />
                 </div>
               </div>
+            </div>
+            <div className="dsh-field" style={{ marginTop: 16, marginBottom: 0 }}>
+              <label className="dsh-label">Checkout URL</label>
+              <input className="dsh-input mono" placeholder="https://..." value={p.checkoutUrl || ""} onChange={(e) => set("checkoutUrl", e.target.value)} />
             </div>
           </div>
 

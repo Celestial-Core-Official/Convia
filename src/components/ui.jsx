@@ -164,7 +164,7 @@ function Price({ value, from, size = 28 }) {
 /* ----------------------------------------------------------------
    Product card - premium header gradient + hover depth
 ---------------------------------------------------------------- */
-function ProductCard({ p, onOpen, onAdd, index = 0 }) {
+function ProductCard({ p, onOpen, index = 0 }) {
   const [hover, setHover] = useState(false);
   return (
     <div
@@ -286,22 +286,23 @@ function Nav({ path, go }) {
 
   return (
     <header style={{
-      position: "sticky", top: 0, zIndex: 50,
+      position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
       borderBottom: `1px solid ${scrolled ? "var(--border-soft)" : "transparent"}`,
-      background: scrolled ? "var(--ck-nav-bg, oklch(0.135 0.006 274 / 0.85))" : "transparent",
-      backdropFilter: scrolled ? "var(--ck-nav-blur, blur(18px))" : "none",
-      WebkitBackdropFilter: scrolled ? "var(--ck-nav-blur, blur(18px))" : "none",
+      background: "var(--ck-nav-bg, oklch(0.135 0.006 274 / 0.85))",
+      backdropFilter: "var(--ck-nav-blur, blur(18px))",
+      WebkitBackdropFilter: "var(--ck-nav-blur, blur(18px))",
       transition: "background 0.3s var(--ease), border-color 0.3s var(--ease), backdrop-filter 0.3s var(--ease)",
     }}>
-      <div className="container row between" style={{ height: 68 }}>
-        <div className="row" style={{ gap: 28 }}>
+      <div className="container row between ck-nav-inner" style={{ height: 68 }}>
+        <div className="row ck-nav-left" style={{ gap: 28 }}>
           <Logo onClick={() => go("home")} />
-          <nav className="row" style={{ gap: 2 }}>
+          <nav className="row ck-nav-links" style={{ gap: 2 }}>
             {links.map((l) => {
               const active = isActive(l.href);
               return (
                 <a
                   key={l.id}
+                  className={`ck-nav-link ck-nav-link-${l.id}`}
                   href={l.href}
                   onClick={(e) => { e.preventDefault(); go(l.id); }}
                   style={{
@@ -340,7 +341,7 @@ function Nav({ path, go }) {
           </nav>
         </div>
 
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row ck-nav-actions" style={{ gap: 8 }}>
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => go("account")}
@@ -404,14 +405,6 @@ function Footer({ go, openDashboard }) {
             <p className="muted" style={{ fontSize: 13, lineHeight: 1.65, marginTop: 16, maxWidth: 260 }}>
               Premium Roblox executors and keys. Instant delivery, live status on every product, and support that actually replies.
             </p>
-            <div className="row" style={{ gap: 6, marginTop: 18, flexWrap: "wrap" }}>
-              {(window.CK?.PAYMENTS || []).slice(0, 5).map((m) =>
-                <span key={m} className="mono" style={{
-                  fontSize: 10.5, padding: "4px 9px", borderRadius: "var(--r-xs)",
-                  border: "1px solid var(--border-soft)", color: "var(--text-3)", background: "var(--surface)"
-                }}>{m}</span>
-              )}
-            </div>
           </div>
 
           {cols.map((c) => (

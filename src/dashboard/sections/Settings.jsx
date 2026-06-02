@@ -1,13 +1,8 @@
 import React from 'react';
+import { PAYMENT_BADGE_ORDER, normalizePaymentSettings } from "../../lib/payments-model.js";
 
 function DashSettings() {
-  const [settings, setSettings] = React.useState(() => {
-    const def = defaultSettings();
-    const s = window.CK?.SETTINGS || {};
-    const merged = { ...def };
-    for (const k of Object.keys(def)) merged[k] = { ...def[k], ...(s[k] || {}) };
-    return merged;
-  });
+  const [settings, setSettings] = React.useState(() => mergeSettings(window.CK?.SETTINGS));
   const [admins, setAdmins] = React.useState(() => window.CK?.ADMINS || []);
   const [newId, setNewId] = React.useState("");
   const [newName, setNewName] = React.useState("");
@@ -31,7 +26,10 @@ function DashSettings() {
   }, [settings]);
 
   const set = (group, key, val) => setSettings((s) => ({ ...s, [group]: { ...s[group], [key]: val } }));
-  const togglePayment = (m) => setSettings((s) => ({ ...s, payments: { ...s.payments, [m]: !s.payments[m] } }));
+  const togglePayment = (m) => setSettings((s) => {
+    const payments = normalizePaymentSettings(s.payments);
+    return { ...s, payments: { ...payments, [m]: !payments[m] } };
+  });
 
   const persistAdmins = React.useCallback(async (list) => {
     setSaveState("saving");
@@ -55,7 +53,7 @@ function DashSettings() {
   };
 
   const g = settings.general, store = settings.store, dis = settings.discord;
-  const payList = Object.keys(settings.payments);
+  const payList = PAYMENT_BADGE_ORDER;
   const roleColor = { Owner: "var(--accent-hi)", Admin: "var(--ok)", Support: "var(--warn)" };
 
   const saveIndicator = {
@@ -125,10 +123,6 @@ function DashSettings() {
         <div className="setg-sec-head">
           <span className="setg-sec-ic"><Icon name="cart" size={18} /></span>
           <div><div className="setg-sec-title">Storefront</div><div className="setg-sec-sub">This site is a showcase - buy buttons redirect to your seller page.</div></div>
-        </div>
-        <div className="dsh-field">
-          <label className="dsh-label">Redirect URL (where "Buy" sends visitors)</label>
-          <input className="dsh-input mono" value={store.redirectUrl} onChange={(e) => set("store", "redirectUrl", e.target.value)} placeholder="https://…" />
         </div>
         {[
           { key: "maintenance", name: "Maintenance mode", desc: "Take the public site offline and show the maintenance page. The dashboard stays reachable." },
@@ -224,9 +218,21 @@ function DashSettings() {
 function defaultSettings() {
   return {
     general: { storeName: "CheapKeyz", tagline: "Premium Roblox Keys", supportEmail: "support@cheapkeyz.gg", currency: "USD ($)" },
-    store: { redirectUrl: "https://cheapkeyz.sellix.io", maintenance: false, showStock: false, showStatus: true },
-    payments: { Card: true, PayPal: true, Crypto: true, "Apple Pay": true, "Google Pay": false, CashApp: true, Robux: true },
+    store: { maintenance: false, showStock: false, showStatus: true },
+    payments: normalizePaymentSettings(),
     discord: { invite: "https://discord.gg/cheapkeyz", clientId: "1184920104857600000", gateDashboard: true },
+  };
+}
+
+function mergeSettings(saved = {}) {
+  const def = defaultSettings();
+  const { redirectUrl: _legacyRedirectUrl, ...storeSettings } = saved.store || {};
+  return {
+    ...def,
+    general: { ...def.general, ...(saved.general || {}) },
+    store: { ...def.store, ...storeSettings },
+    payments: normalizePaymentSettings(saved.payments),
+    discord: { ...def.discord, ...(saved.discord || {}) },
   };
 }
 

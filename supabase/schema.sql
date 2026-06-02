@@ -134,6 +134,10 @@ create table if not exists public.ticket_messages (
   created_at timestamptz not null default now()
 );
 
+create index if not exists tickets_status_updated_idx on public.tickets (status, updated_at desc);
+create index if not exists tickets_user_updated_idx on public.tickets (user_id, updated_at desc);
+create index if not exists ticket_messages_ticket_created_idx on public.ticket_messages (ticket_id, created_at);
+
 create table if not exists public.status_incidents (
   id uuid primary key default gen_random_uuid(),
   product_id text references public.products(id) on delete cascade,
@@ -168,6 +172,19 @@ begin
 end;
 $$;
 
+create or replace function public.touch_ticket_from_message()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  update public.tickets
+  set updated_at = new.created_at
+  where id = new.ticket_id;
+  return new;
+end;
+$$;
+
 drop trigger if exists touch_site_settings on public.site_settings;
 create trigger touch_site_settings before update on public.site_settings for each row execute function public.touch_updated_at();
 drop trigger if exists touch_categories on public.categories;
@@ -188,6 +205,8 @@ drop trigger if exists touch_tickets on public.tickets;
 create trigger touch_tickets before update on public.tickets for each row execute function public.touch_updated_at();
 drop trigger if exists touch_status_incidents on public.status_incidents;
 create trigger touch_status_incidents before update on public.status_incidents for each row execute function public.touch_updated_at();
+drop trigger if exists touch_ticket_from_message on public.ticket_messages;
+create trigger touch_ticket_from_message after insert on public.ticket_messages for each row execute function public.touch_ticket_from_message();
 
 alter table public.site_settings enable row level security;
 alter table public.categories enable row level security;
@@ -379,7 +398,7 @@ insert into public.site_settings (id, general, store, discord, payments, appeara
 values (
   true,
   '{"storeName":"CheapKeyz","tagline":"Premium Roblox Keys","supportEmail":"support@cheapkeyz.gg","currency":"USD ($)","faq":[]}'::jsonb,
-  '{"redirectUrl":"https://cheapkeyz.sellix.io","maintenance":false,"showStock":false,"showStatus":true}'::jsonb,
+  '{"maintenance":false,"showStock":false,"showStatus":true}'::jsonb,
   '{"invite":"https://discord.gg/cheapkeyz","clientId":"","gateDashboard":true}'::jsonb,
   '[{"name":"Card","enabled":true},{"name":"PayPal","enabled":true},{"name":"Crypto","enabled":true},{"name":"Apple Pay","enabled":true},{"name":"Google Pay","enabled":false},{"name":"CashApp","enabled":true},{"name":"Robux","enabled":true}]'::jsonb,
   '{}'::jsonb

@@ -12,6 +12,18 @@ function DashTickets() {
   const [activeId, setActiveId] = React.useState(initial[0]?.id || null);
   const [reply, setReply] = React.useState("");
   const [tab, setTab] = React.useState("open");
+  const [busy, setBusy] = React.useState("");
+  const [error, setError] = React.useState("");
+
+  const syncTickets = React.useCallback(() => {
+    const next = window.CK?.TICKETS || [];
+    setTickets(next);
+    setActiveId((id) => next.some((t) => t.id === id) ? id : next[0]?.id || null);
+  }, []);
+
+  React.useEffect(() => {
+    syncTickets();
+  }, [syncTickets]);
 
   const active = tickets.find((t) => t.id === activeId);
   const counts = {
@@ -22,11 +34,38 @@ function DashTickets() {
   };
   const list = tickets.filter((t) => tab === "all" || t.status === tab);
 
-  const setStatus = (id, status) => setTickets((ts) => ts.map((t) => (t.id === id ? { ...t, status } : t)));
-  const send = () => {
+  const setStatus = async (id, status) => {
+    setError("");
+    setBusy(`status:${id}`);
+    const previous = tickets;
+    setTickets((ts) => ts.map((t) => (t.id === id ? { ...t, status, updated: "just now" } : t)));
+    const res = await window.CKData.setTicketStatus(id, status);
+    setBusy("");
+    if (res.error) {
+      setTickets(previous);
+      setError(res.error.message || "Could not update ticket status");
+      return;
+    }
+    syncTickets();
+  };
+
+  const send = async () => {
     if (!reply.trim()) return;
-    setTickets((ts) => ts.map((t) => (t.id === activeId ? { ...t, thread: [...t.thread, { from: "admin", t: "just now", body: reply.trim() }], updated: "just now", status: t.status === "open" ? "pending" : t.status } : t)));
+    setError("");
+    setBusy(`reply:${activeId}`);
+    const message = reply.trim();
+    const previous = tickets;
+    setTickets((ts) => ts.map((t) => (t.id === activeId ? { ...t, thread: [...t.thread, { from: "admin", t: "just now", body: message }], updated: "just now", status: "pending" } : t)));
     setReply("");
+    const res = await window.CKData.replyToTicket(activeId, message);
+    setBusy("");
+    if (res.error) {
+      setTickets(previous);
+      setReply(message);
+      setError(res.error.message || "Could not send reply");
+      return;
+    }
+    syncTickets();
   };
 
   const prioColor = { high: "var(--down)", med: "var(--warn)", low: "var(--text-3)" };
@@ -81,10 +120,14 @@ function DashTickets() {
         .tkt-compose textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
         .tkt-send { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--r-sm); background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: #fff; transition: all 0.15s var(--ease); }
         .tkt-send:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        .tkt-send:disabled, .tkt-sbtn:disabled { opacity: 0.58; cursor: not-allowed; transform: none; filter: none; }
+        .tkt-error { grid-column: 1 / -1; padding: 10px 12px; border-radius: var(--r-sm); color: var(--down); background: var(--down-bg); border: 1px solid color-mix(in srgb, var(--down) 45%, transparent); font-size: 12.5px; }
         .tkt-empty { flex: 1; display: grid; place-items: center; color: var(--text-4); font-size: 13.5px; }
 
         @media (max-width: 900px) { .tkt { grid-template-columns: 1fr; height: auto; } .tkt-thread-wrap { min-height: 460px; } }
       `}</style>
+
+      {error && <div className="tkt-error">{error}</div>}
 
       {/* list */}
       <div className="tkt-list-wrap">
@@ -129,7 +172,14 @@ function DashTickets() {
               </div>
               <div className="tkt-statusctl">
                 {["open", "pending", "closed"].map((s) => (
-                  <button key={s} className={`tkt-sbtn ${active.status === s ? "on-" + s : ""}`} onClick={() => setStatus(active.id, s)}>{s}</button>
+                  <button
+                    key={s}
+                    className={`tkt-sbtn ${active.status === s ? "on-" + s : ""}`}
+                    onClick={() => setStatus(active.id, s)}
+                    disabled={busy === `status:${active.id}`}
+                  >
+                    {s}
+                  </button>
                 ))}
               </div>
             </div>
@@ -153,7 +203,7 @@ function DashTickets() {
                 onChange={(e) => setReply(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
               />
-              <button className="tkt-send" onClick={send} title="Send (⌘+Enter)"><Icon name="arrow" size={18} /></button>
+              <button className="tkt-send" onClick={send} disabled={busy === `reply:${activeId}` || !reply.trim()} title="Send (Ctrl/Command+Enter)"><Icon name="arrow" size={18} /></button>
             </div>
           </>
         ) : (

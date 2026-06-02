@@ -235,9 +235,10 @@ input, select { font-family: inherit; }
   background-size: 54px 54px;
 }
 
-/* ambient glow orb */
+/* ambient glow orb — pinned to the viewport so it never scrolls away or gets
+   clipped by a section. Sits behind page content (z-index:-1). */
 .glow-violet {
-  position: absolute; border-radius: 50%;
+  position: fixed; z-index: -1; border-radius: 50%;
   background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
   filter: blur(22px); pointer-events: none;
 }
@@ -273,4 +274,209 @@ input, select { font-family: inherit; }
 /* Staggered child entrance - apply to parent, children get delay via inline style */
 .stagger-children > * {
   animation: fadeIn 0.45s var(--ease) both;
+}
+
+/* ============================================================
+   Responsive storefront QA fixes
+   ============================================================ */
+@media (max-width: 900px) {
+  .container {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .ck-nav-inner {
+    height: auto !important;
+    min-height: 68px;
+    gap: 10px;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+
+  .ck-nav-left {
+    gap: 12px !important;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .ck-nav-links {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ck-nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ck-nav-link {
+    flex: 0 0 auto;
+    padding: 8px 10px !important;
+    font-size: 13px !important;
+  }
+
+  .ck-nav-actions {
+    flex: 0 0 auto;
+  }
+
+  .ck-nav-actions .btn-primary {
+    width: 38px;
+    padding: 0 !important;
+    font-size: 0 !important;
+  }
+
+  .ck-home-hero {
+    padding-top: 56px !important;
+    padding-bottom: 72px !important;
+  }
+
+  .ck-home-hero-grid,
+  .ck-home-faq-grid,
+  .ck-product-layout {
+    grid-template-columns: 1fr !important;
+    gap: 28px !important;
+  }
+
+  .ck-home-panel {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .ck-home-badges,
+  .ck-home-actions,
+  .ck-home-stats,
+  .ck-section-head,
+  .ck-shop-toolbar {
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+  }
+
+  .ck-home-products-grid,
+  .ck-home-trust-grid,
+  .ck-shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .ck-home-steps-grid,
+  .ck-product-features,
+  .ck-related-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .ck-shop-layout {
+    grid-template-columns: 1fr !important;
+    gap: 24px !important;
+  }
+
+  .ck-shop-sidebar,
+  .ck-product-purchase {
+    position: static !important;
+    top: auto !important;
+  }
+
+  .ck-shop-toolbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .ck-shop-search {
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .ck-shop-sort {
+    width: 100% !important;
+    justify-content: space-between !important;
+  }
+
+  footer .container > div:first-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .container {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .brand-word {
+    display: none;
+  }
+
+  .ck-nav-inner {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  .ck-nav-link-account {
+    display: none !important;
+  }
+
+  .ck-nav-link {
+    padding: 8px 9px !important;
+    font-size: 12.5px !important;
+  }
+
+  .ck-home-hero .display {
+    font-size: 40px !important;
+    line-height: 1.05;
+  }
+
+  .ck-home-badges,
+  .ck-home-actions,
+  .ck-section-head {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .ck-home-actions .btn,
+  .ck-section-head .btn {
+    width: 100%;
+  }
+
+  .ck-home-stats {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 14px !important;
+  }
+
+  .ck-home-stats > div {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+    border-right: none !important;
+  }
+
+  .ck-home-products-grid,
+  .ck-home-trust-grid,
+  .ck-shop-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .ck-shop-sort {
+    flex-wrap: wrap !important;
+  }
+
+  .ck-shop-sort > div,
+  .ck-shop-sort select {
+    width: 100% !important;
+  }
+
+  .ck-product-hero-media {
+    height: auto !important;
+    min-height: 180px;
+    flex-direction: column;
+    align-items: flex-start !important;
+    justify-content: center;
+    padding: 24px 20px !important;
+  }
+
+  .ck-product-hero-media .display {
+    font-size: 32px !important;
+  }
+
+  footer .container > div:first-child {
+    grid-template-columns: 1fr !important;
+    gap: 26px !important;
+  }
 }

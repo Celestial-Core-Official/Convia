@@ -1,7 +1,7 @@
 ﻿import React from 'react';
 
 /* CheapKeyz - Shop screen (filtering + search) */
-function Shop({ go, openProduct, addToCart }) {
+function Shop({ go, openProduct }) {
   const { PRODUCTS, CATEGORIES } = window.CK;
   const [cat, setCat] = React.useState("All");
   const [plat, setPlat] = React.useState("All");
@@ -76,9 +76,9 @@ function Shop({ go, openProduct, addToCart }) {
         </div>
       </section>
 
-      <div className="container" style={{ display: "grid", gridTemplateColumns: "248px 1fr", gap: 30, padding: "34px 28px 40px", alignItems: "start" }}>
+      <div className="container ck-shop-layout" style={{ display: "grid", gridTemplateColumns: "248px 1fr", gap: 30, padding: "34px 28px 40px", alignItems: "start" }}>
         {/* sidebar */}
-        <aside style={{ position: "sticky", top: 84 }}>
+        <aside className="ck-shop-sidebar" style={{ position: "sticky", top: 84 }}>
           <div className="row between" style={{ marginBottom: 18 }}>
             <span className="row gap-sm" style={{ fontWeight: 600, fontSize: 14 }}><Icon name="filter" size={16} /> Filters</span>
             <button onClick={reset} className="mono" style={{ fontSize: 11.5, color: "var(--text-3)" }}>Reset</button>
@@ -110,8 +110,8 @@ function Shop({ go, openProduct, addToCart }) {
         {/* main */}
         <div>
           {/* toolbar */}
-          <div className="row between" style={{ marginBottom: 20, gap: 14 }}>
-            <div className="row" style={{ position: "relative", flex: 1, maxWidth: 380 }}>
+          <div className="row between ck-shop-toolbar" style={{ marginBottom: 20, gap: 14 }}>
+            <div className="row ck-shop-search" style={{ position: "relative", flex: 1, maxWidth: 380 }}>
               <Icon name="search" size={16} style={{ position: "absolute", left: 13, color: "var(--text-3)" }} />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products…"
               style={{
@@ -121,7 +121,7 @@ function Shop({ go, openProduct, addToCart }) {
               onFocus={(e) => e.target.style.borderColor = "var(--accent-line)"}
               onBlur={(e) => e.target.style.borderColor = "var(--border)"} />
             </div>
-            <div className="row gap-sm">
+            <div className="row gap-sm ck-shop-sort">
               <span className="faint" style={{ fontSize: 13 }}>{list.length} results</span>
               <div style={{ position: "relative" }}>
                 <select value={sort} onChange={(e) => setSort(e.target.value)}
@@ -154,10 +154,10 @@ function Shop({ go, openProduct, addToCart }) {
               <button className="btn btn-ghost btn-sm" style={{ marginTop: 16 }} onClick={reset}>Clear filters</button>
             </div> :
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
+          <div className="ck-shop-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
               {list.map((p, i) =>
             <Reveal key={p.id} y={28} delay={(i % 3) * 70} style={{ height: "100%" }}>
-              <ProductCard p={p} index={i} onOpen={openProduct} onAdd={addToCart} />
+              <ProductCard p={p} index={i} onOpen={openProduct} />
             </Reveal>
             )}
             </div>
@@ -169,13 +169,19 @@ function Shop({ go, openProduct, addToCart }) {
 }
 
 function Chip({ children, onClear }) {
+  const label = typeof children === "string" ? children.replace(/[“”]/g, "") : "filter";
   return (
     <span className="row gap-sm" style={{
       fontSize: 12.5, padding: "6px 8px 6px 12px", borderRadius: "var(--r-pill)",
       background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text-2)"
     }}>
       {children}
-      <button onClick={onClear} style={{ display: "grid", placeItems: "center", width: 16, height: 16, borderRadius: 999, color: "var(--text-3)" }}>
+      <button
+        onClick={onClear}
+        aria-label={`Remove ${label} filter`}
+        title={`Remove ${label} filter`}
+        style={{ display: "grid", placeItems: "center", width: 16, height: 16, borderRadius: 999, color: "var(--text-3)" }}
+      >
         <Icon name="plus" size={13} style={{ transform: "rotate(45deg)" }} />
       </button>
     </span>);

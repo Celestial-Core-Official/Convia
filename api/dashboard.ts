@@ -9,6 +9,7 @@ import {
   saveSettings,
   sendJson,
 } from "./_lib/store";
+import { createTicket, replyToTicket, setTicketStatus } from "./_lib/tickets";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const token = getBearerToken(req);
@@ -71,6 +72,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return sendJson(res, 200, { granted: true });
     }
 
+    if (body.action === "create-ticket") {
+      if (!token) return sendJson(res, 401, { error: "Missing auth token" });
+      const result = await createTicket(token, body);
+      if (result.status !== 200) return sendJson(res, result.status, result.body);
+      return sendJson(res, 200, { ...result.body, store: await loadStore(token) });
+    }
+
+    if (body.action === "reply-ticket") {
+      if (!token) return sendJson(res, 401, { error: "Missing auth token" });
+      const result = await replyToTicket(token, body);
+      if (result.status !== 200) return sendJson(res, result.status, result.body);
+      return sendJson(res, 200, { ...result.body, store: await loadStore(token) });
+    }
+
     // All other actions require admin auth
     const auth = await requireAdmin(req);
     if (!auth.ok) return sendJson(res, auth.status, { error: auth.message });
@@ -89,6 +104,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (body.action === "save-admins") {
       await saveAdmins(body.admins || [], auth.user.id);
       return sendJson(res, 200, { ok: true, store: await loadStore(token) });
+    }
+
+    if (body.action === "set-ticket-status") {
+      const result = await setTicketStatus(token, body);
+      if (result.status !== 200) return sendJson(res, result.status, result.body);
+      return sendJson(res, 200, { ...result.body, store: await loadStore(token) });
     }
 
     return sendJson(res, 400, { error: "Unknown action" });

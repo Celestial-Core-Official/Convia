@@ -122,8 +122,8 @@ function DashOverview({ siteConfig, setView }) {
   ];
   const bars = window.CK?.METRICS?.revenueBars || [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
   const recent = events.map((e) => ({
-    who: e.actor_name,
-    what: e.body,
+    who: e.actor_name || "System",
+    what: e.body || "updated the dashboard",
     amt: e.amount == null ? null : `$${Number(e.amount).toFixed(2)}`,
     t: e.created_at ? new Date(e.created_at).toLocaleString() : "",
     hue: e.hue || 285,
@@ -178,7 +178,7 @@ function DashOverview({ siteConfig, setView }) {
         <div className="dsh-feed">
           {recent.map((r, i) => (
             <div key={i} className="dsh-feed-row">
-              <div className="dsh-feed-av" style={{ background: `linear-gradient(150deg, oklch(0.62 0.19 ${r.hue}), oklch(0.45 0.15 ${r.hue}))` }}>{r.who[0].toUpperCase()}</div>
+              <div className="dsh-feed-av" style={{ background: `linear-gradient(150deg, oklch(0.62 0.19 ${r.hue}), oklch(0.45 0.15 ${r.hue}))` }}>{(r.who[0] || "S").toUpperCase()}</div>
               <div className="dsh-feed-mid">
                 <div className="dsh-feed-line"><b>{r.who}</b> {r.what}</div>
                 <div className="dsh-feed-t">{r.t}</div>

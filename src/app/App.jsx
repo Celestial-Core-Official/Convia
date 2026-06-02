@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useNavigate, useLocation, useParams } from 'react-router-dom';
+import { accountRouteMode, dashboardRouteMode } from "./auth-model.js";
 import { supabase } from "../lib/supabase";
 
 const APPEARANCE_EVENT = "cheapkeyz:appearance";
@@ -49,6 +50,13 @@ function mergeAppearanceConfig(saved = {}) {
   return merged;
 }
 
+function hasAuthCallbackPayload() {
+  if (typeof window === "undefined") return false;
+  const search = window.location.search || "";
+  const hash = window.location.hash || "";
+  return search.includes("code=") || hash.includes("access_token") || hash.includes("refresh_token");
+}
+
 function hexA(hex, a) {
   if (!hex || hex[0] !== "#") return hex;
   const n = hex.length === 4 ? hex.replace(/#(.)(.)(.)/, "#$1$1$2$2$3$3") : hex;
@@ -93,6 +101,13 @@ function patternCSS(bg) {
 }
 
 function gradeCSS(fx) {
+  // Return "none" when the colour grade is neutral. A real `filter` value makes
+  // the element a containing block for position:fixed descendants (which would
+  // trap the ambient glows and make them scroll), so we avoid it unless needed.
+  const neutral =
+    Number(fx.saturation) === 100 && Number(fx.contrast) === 100 &&
+    Number(fx.brightness) === 100 && Number(fx.hueRotate) === 0;
+  if (neutral) return "none";
   return `saturate(${fx.saturation}%) contrast(${fx.contrast}%) brightness(${fx.brightness}%) hue-rotate(${fx.hueRotate}deg)`;
 }
 
@@ -182,6 +197,7 @@ function AppearanceBackdrop({ appearance }) {
       />
       {pattern && <div className="ck-bg-pattern" style={pattern} />}
       {fx.meshGlow && <div className="ck-bg-mesh" />}
+      <div className="ck-follow-glow" />
       {fx.scanlines && <div className="ck-bg-scanlines" />}
       {fx.grain && <div className="ck-bg-grain" style={{ opacity: (fx.grainAmount || 6) / 100 }} />}
       {(fx.vignette || bg.vignette) && <div className="ck-bg-vignette" style={{ boxShadow: `inset 0 0 ${vignette}px ${vignette / 1.5}px rgba(0,0,0,0.72)` }} />}
@@ -199,13 +215,17 @@ function AppearanceDynamicStyles({ appearance }) {
         @keyframes ckBgFlow { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
         #scrollroot.ck-smooth { scroll-behavior: smooth; }
         #scrollroot .ck-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; filter: ${gradeCSS(fx)}; }
-        #scrollroot .ck-bg-paint, #scrollroot .ck-bg-pattern, #scrollroot .ck-bg-mesh, #scrollroot .ck-bg-scanlines, #scrollroot .ck-bg-grain, #scrollroot .ck-bg-vignette, #scrollroot .ck-cursor-glow { position: absolute; inset: 0; pointer-events: none; }
+        #scrollroot .ck-bg-paint, #scrollroot .ck-bg-pattern, #scrollroot .ck-bg-mesh, #scrollroot .ck-follow-glow, #scrollroot .ck-bg-scanlines, #scrollroot .ck-bg-grain, #scrollroot .ck-bg-vignette, #scrollroot .ck-cursor-glow { position: absolute; inset: 0; pointer-events: none; }
         #scrollroot .ck-bg-pattern { opacity: 1; }
         #scrollroot .ck-bg-mesh { background: radial-gradient(44% 48% at 82% 8%, var(--accent-glow), transparent), radial-gradient(38% 42% at 8% 86%, var(--accent-soft), transparent); }
+        #scrollroot .ck-follow-glow { background: radial-gradient(560px circle at var(--ck-cursor-x) var(--ck-cursor-y), var(--accent-glow), transparent 62%); opacity: 0.52; }
         #scrollroot .ck-bg-scanlines { background-image: repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0, rgba(0,0,0,0.18) 1px, transparent 1px, transparent 3px); mix-blend-mode: multiply; }
         #scrollroot .ck-bg-grain { background-image: ${NOISE_URI}; mix-blend-mode: overlay; }
         #scrollroot .ck-cursor-glow { background: radial-gradient(420px circle at var(--ck-cursor-x) var(--ck-cursor-y), var(--accent-glow), transparent 58%); opacity: 0.9; }
-        #scrollroot .ck-content { position: relative; z-index: 1; min-height: 100%; filter: ${gradeCSS(fx)}; }
+        #scrollroot .ck-content { position: relative; z-index: 1; min-height: 100%; display: flex; flex-direction: column; filter: ${gradeCSS(fx)}; padding-top: 68px; }
+        #scrollroot .ck-content.no-nav { padding-top: 0; }
+        #scrollroot .ck-main { flex: 1 0 auto; min-width: 0; }
+        #scrollroot footer { flex-shrink: 0; }
         #scrollroot .dsh { background: transparent; }
         #scrollroot.ck-no-animations *, #scrollroot.ck-no-animations *::before, #scrollroot.ck-no-animations *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
         #scrollroot.ck-no-animations .ck-reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
@@ -223,6 +243,20 @@ function AppearanceDynamicStyles({ appearance }) {
   );
 }
 
+function ProductRoute({ go, openProduct }) {
+  const { productId } = useParams();
+  const products = window.CK?.PRODUCTS || [];
+  const product = products.find((p) => p.id === productId);
+
+  if (!product && products.length === 0) {
+    return <div style={{ minHeight: "100vh", background: "var(--bg)" }} />;
+  }
+
+  if (!product) return <NotFound go={go} />;
+
+  return <ProductDetail product={product} go={go} openProduct={openProduct} />;
+}
+
 /* ----------------------------------------------------------------
    App shell - uses React Router hooks
 ---------------------------------------------------------------- */
@@ -232,36 +266,62 @@ function AppShell() {
   const path = location.pathname;
 
   const [activeProduct, setActiveProduct] = React.useState(null);
-  const [isLoggedIn, setIsLoggedIn] = React.useState(false);
+  const [authStatus, setAuthStatus] = React.useState(() => supabase ? "checking" : "signed_out");
   const [isAdmin, setIsAdmin] = React.useState(false);
-  // We paint instantly from cache; `revalidating` only drives a slim top
-  // progress bar while the first fresh fetch is in flight. There is no
-  // blocking loading screen, so the UI can never hang on "Loading…".
+  // We paint instantly from cache; revalidating only gates private routes while
+  // the fresh auth-scoped store is in flight.
   const [revalidating, setRevalidating] = React.useState(true);
+  const [, setStoreRevision] = React.useState(0);
   const [appearance, setAppearance] = React.useState(() => mergeAppearanceConfig(window.CK?.APPEARANCE));
   const scrollRef = React.useRef(null);
+  const storeRequestRef = React.useRef(0);
+
+  const applyFreshStore = React.useCallback(() => {
+    setAppearance(mergeAppearanceConfig(window.CK?.APPEARANCE));
+    setIsAdmin(Boolean(window.CK?.IS_ADMIN));
+    setStoreRevision((v) => v + 1);
+  }, []);
+
+  const refreshStore = React.useCallback(async ({ bootstrap = false } = {}) => {
+    const requestId = ++storeRequestRef.current;
+    setRevalidating(true);
+    try {
+      if (bootstrap) await window.CKData.bootstrapFirstOwner();
+      await window.CKData.loadCheapKeyzStore();
+    } finally {
+      if (storeRequestRef.current !== requestId) return;
+      applyFreshStore();
+      setRevalidating(false);
+    }
+  }, [applyFreshStore]);
 
   // Revalidate the store in the background. The page is already rendered from
-  // cache; this just refreshes it. Bootstrap runs fire-and-forget so it can
-  // never block the data load.
+  // cache; this just refreshes it with the current auth scope.
   React.useEffect(() => {
     let live = true;
     (async () => {
-      if (supabase) {
-        const { data } = await supabase.auth.getSession();
-        if (data.session) window.CKData.bootstrapFirstOwner().catch(() => {});
-      }
       try {
+        let signedIn = false;
+        if (supabase) {
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (sessionData.session) {
+            const { data: userData, error } = await supabase.auth.getUser();
+            signedIn = Boolean(userData.user) && !error;
+          }
+          if (live) setAuthStatus(signedIn ? "signed_in" : hasAuthCallbackPayload() ? "checking" : "signed_out");
+        } else if (live) {
+          setAuthStatus("signed_out");
+        }
+        if (signedIn) await window.CKData.bootstrapFirstOwner();
         await window.CKData.loadCheapKeyzStore();
       } finally {
         if (!live) return;
-        setAppearance(mergeAppearanceConfig(window.CK?.APPEARANCE));
-        setIsAdmin(Boolean(window.CK?.IS_ADMIN));
+        applyFreshStore();
         setRevalidating(false);
       }
     })();
     return () => { live = false; };
-  }, []);
+  }, [applyFreshStore]);
 
   // Appearance event listener
   React.useEffect(() => {
@@ -270,29 +330,37 @@ function AppShell() {
     return () => window.removeEventListener(APPEARANCE_EVENT, onAppearance);
   }, []);
 
-  // Auth state - also handles OAuth callback token processing
+  // Keep auth-driven views in sync with Supabase without doing async work inside
+  // Supabase's callback.
   React.useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      setIsLoggedIn(Boolean(data.session));
-    });
-  }, []);
-
-  React.useEffect(() => {
-    if (!supabase) return;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === "SIGNED_IN" && session) {
-        setIsLoggedIn(true);
-        await window.CKData.bootstrapFirstOwner();
-        // Re-load the store under the new session so admin-scoped data and IS_ADMIN are accurate.
-        await window.CKData.loadCheapKeyzStore();
-        setAppearance(mergeAppearanceConfig(window.CK?.APPEARANCE));
-        setIsAdmin(Boolean(window.CK?.IS_ADMIN));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION") {
+        if (!session && hasAuthCallbackPayload()) return;
+        setAuthStatus(session ? "signed_in" : "signed_out");
+        return;
       }
-      if (event === "SIGNED_OUT") { setIsLoggedIn(false); setIsAdmin(false); }
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+        setAuthStatus(session ? "signed_in" : "signed_out");
+        window.setTimeout(() => refreshStore({ bootstrap: event === "SIGNED_IN" }), 0);
+        return;
+      }
+      if (event === "SIGNED_OUT") {
+        setAuthStatus("signed_out");
+        setIsAdmin(false);
+        window.setTimeout(() => refreshStore(), 0);
+      }
     });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [refreshStore]);
+
+  React.useEffect(() => {
+    if (authStatus !== "checking") return;
+    const id = window.setTimeout(() => {
+      setAuthStatus((current) => current === "checking" ? "signed_out" : current);
+    }, 9000);
+    return () => window.clearTimeout(id);
+  }, [authStatus]);
 
   const scrollTop = React.useCallback(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -311,12 +379,9 @@ function AppShell() {
 
   const openProduct = React.useCallback((p) => {
     setActiveProduct(p);
+    navigate(`/shop/${encodeURIComponent(p.id)}`);
     scrollTop();
-  }, [scrollTop]);
-
-  const addToCart = React.useCallback((p, key) => {
-    console.log("Add to cart - will integrate with backend later", p, key);
-  }, []);
+  }, [navigate, scrollTop]);
 
   const loginWithDiscord = React.useCallback(async () => {
     if (!supabase) { alert("Supabase is not configured."); return; }
@@ -328,21 +393,27 @@ function AppShell() {
 
   const logout = React.useCallback(async () => {
     await supabase?.auth.signOut();
-    setIsLoggedIn(false);
+    setAuthStatus("signed_out");
+    setIsAdmin(false);
     navigate("/");
     scrollTop();
   }, [navigate, scrollTop]);
 
   const handlePointerMove = React.useCallback((event) => {
-    if (!appearance.effects.cursorGlow || !scrollRef.current) return;
+    if (!scrollRef.current) return;
     scrollRef.current.style.setProperty("--ck-cursor-x", `${event.clientX}px`);
     scrollRef.current.style.setProperty("--ck-cursor-y", `${event.clientY}px`);
-  }, [appearance.effects.cursorGlow]);
+  }, []);
 
   const isDashboard = path === "/dashboard";
+  const isProductPath = path.startsWith("/shop/");
   const maintenance = Boolean(window.CK?.SETTINGS?.store?.maintenance) && !isDashboard;
 
-  const showChrome = !isDashboard && !maintenance && !activeProduct;
+  const showChrome = !isDashboard && !maintenance;
+  const isLoggedIn = authStatus === "signed_in";
+  const storeStatus = revalidating ? "loading" : "ready";
+  const accountMode = accountRouteMode({ authStatus, storeStatus });
+  const dashboardMode = dashboardRouteMode({ authStatus, storeStatus, isAdmin });
 
   const rootStyle = {
     ...appearanceVars(appearance),
@@ -358,23 +429,21 @@ function AppShell() {
     fontWeight: appearance.typography.fontWeight,
   };
 
-  const p = { go, openProduct, addToCart };
+  const p = { go, openProduct };
 
   return (
     <div id="scrollroot" ref={scrollRef} className={appearanceClasses(appearance)} style={rootStyle} onPointerMove={handlePointerMove}>
       <AppearanceDynamicStyles appearance={appearance} />
       <AppearanceBackdrop appearance={appearance} />
-      {/* Slim, non-blocking progress bar — the only "loading" indicator. */}
-      <div className={`ck-topbar ${revalidating ? "on" : ""}`} aria-hidden="true" />
-      <div className="ck-content">
+      <div className={`ck-content${showChrome ? "" : " no-nav"}`}>
         {showChrome && <Nav path={path} go={go} />}
 
+        <main className="ck-main">
         {activeProduct ? (
           <ProductDetail
             product={activeProduct}
             go={(r) => { setActiveProduct(null); if (r !== "product") go(r); }}
             openProduct={openProduct}
-            addToCart={addToCart}
           />
         ) : maintenance ? (
           <Maintenance go={go} />
@@ -382,17 +451,18 @@ function AppShell() {
           <Routes location={location} key={location.pathname}>
             <Route path="/" element={<Home {...p} />} />
             <Route path="/shop" element={<Shop {...p} />} />
+            <Route path="/shop/:productId" element={<ProductRoute {...p} />} />
             <Route path="/status" element={<Status go={go} />} />
-            <Route path="/account" element={<Account go={go} openProduct={openProduct} isLoggedIn={isLoggedIn} loginWithDiscord={loginWithDiscord} />} />
+            <Route path="/account" element={<Account go={go} openProduct={openProduct} isLoggedIn={isLoggedIn} accountLoading={accountMode === "checking"} loginWithDiscord={loginWithDiscord} logout={logout} />} />
             {/* Private route: only active admins (Owner/Admin/Support) see the dashboard.
                 Everyone else — logged out or not an admin — gets a 404, so the
                 dashboard's existence is never revealed. While the first auth/store
                 check is still in flight we show a neutral screen (not a 404 flash). */}
             <Route path="/dashboard" element={
-              isAdmin
+              dashboardMode === "dashboard"
                 ? <AdminDashboard go={go} logout={logout} />
-                : revalidating
-                  ? <div style={{ minHeight: "100vh" }} />
+                : dashboardMode === "checking"
+                  ? <div style={{ minHeight: "100vh", background: "var(--bg)" }} />
                   : <NotFound go={go} />
             } />
             <Route path="/tos" element={<ToS go={go} />} />
@@ -401,19 +471,10 @@ function AppShell() {
             <Route path="*" element={<NotFound go={go} />} />
           </Routes>
         )}
+        </main>
 
         {showChrome && !activeProduct && !maintenance && <Footer go={go} openDashboard={openDashboard} />}
       </div>
-      <style>{`
-        .ck-topbar {
-          position: fixed; top: 0; left: 0; height: 2px; width: 0;
-          z-index: 90; pointer-events: none; border-radius: 0 2px 2px 0;
-          background: linear-gradient(90deg, var(--accent), var(--accent-hi));
-          box-shadow: 0 0 10px var(--accent-glow);
-          opacity: 0; transition: width 0.4s var(--ease), opacity 0.3s var(--ease);
-        }
-        .ck-topbar.on { width: 78%; opacity: 1; transition: width 8s cubic-bezier(0.1,0.7,0.2,1), opacity 0.3s var(--ease); }
-      `}</style>
     </div>
   );
 }

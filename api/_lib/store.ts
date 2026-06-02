@@ -12,6 +12,71 @@ export const adminDb = createClient(supabaseUrl || "", serviceRoleKey || "", {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+const DEFAULT_PAYMENT_BADGES = {
+  Card: true,
+  PayPal: true,
+  Crypto: true,
+  "Apple Pay": true,
+  "Google Pay": false,
+  CashApp: true,
+  Robux: true,
+} as const;
+
+type PaymentName = keyof typeof DEFAULT_PAYMENT_BADGES;
+
+const PAYMENT_BADGE_ORDER = Object.keys(DEFAULT_PAYMENT_BADGES) as PaymentName[];
+const hasOwn = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key);
+
+function isRecord(value: unknown): value is Record<string, any> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function knownPaymentName(value: unknown): PaymentName | null {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  if (!name || /^\d+$/.test(name)) return null;
+  return hasOwn(DEFAULT_PAYMENT_BADGES, name) ? name as PaymentName : null;
+}
+
+function paymentEnabledValue(value: unknown) {
+  if (isRecord(value) && hasOwn(value, "enabled")) return value.enabled !== false;
+  return value !== false;
+}
+
+function normalizePaymentSettings(value: any = {}) {
+  const normalized: Record<PaymentName, boolean> = { ...DEFAULT_PAYMENT_BADGES };
+
+  const apply = (name: unknown, enabled: unknown) => {
+    const paymentName = knownPaymentName(name);
+    if (!paymentName) return;
+    normalized[paymentName] = paymentEnabledValue(enabled);
+  };
+
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      if (typeof entry === "string") apply(entry, true);
+      else if (isRecord(entry)) apply(entry.name, entry.enabled);
+    }
+    return normalized;
+  }
+
+  if (isRecord(value)) {
+    for (const [name, enabled] of Object.entries(value)) apply(name, enabled);
+  }
+
+  return normalized;
+}
+
+function paymentBadgesFromSettings(value: any = {}) {
+  const settings = normalizePaymentSettings(value);
+  return PAYMENT_BADGE_ORDER.filter((name) => settings[name]);
+}
+
+function serializePaymentSettings(value: any = {}) {
+  const settings = normalizePaymentSettings(value);
+  return PAYMENT_BADGE_ORDER.map((name) => ({ name, enabled: Boolean(settings[name]) }));
+}
+
 export const emptyStore = (): any => ({
   IS_ADMIN: false,
   PRODUCTS: [],
@@ -20,8 +85,8 @@ export const emptyStore = (): any => ({
   FAQ: [],
   SETTINGS: {
     general: { storeName: "CheapKeyz", tagline: "", supportEmail: "", currency: "USD ($)" },
-    store: { redirectUrl: "", maintenance: false, showStock: false, showStatus: true },
-    payments: {},
+    store: { maintenance: false, showStock: false, showStatus: true },
+    payments: normalizePaymentSettings(),
     discord: { invite: "", clientId: "", gateDashboard: true },
   },
   APPEARANCE: {},
@@ -115,6 +180,27 @@ export const relative = (value?: string | null) => {
   return days === 1 ? "Yesterday" : `${days} days ago`;
 };
 
+const authDisplayName = (user: any) =>
+  user.user_metadata?.full_name ||
+  user.user_metadata?.name ||
+  user.user_metadata?.preferred_username ||
+  user.user_metadata?.user_name ||
+  user.email ||
+  "Account";
+
+const authHandle = (user: any) =>
+  user.user_metadata?.preferred_username ||
+  user.user_metadata?.user_name ||
+  user.user_metadata?.name ||
+  user.email ||
+  "Discord user";
+
+const stableHue = (seed: string) => {
+  let h = 285;
+  for (const ch of seed || "account") h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+};
+
 export const normalizeProduct = (row: any) => {
   const keys = (row.product_variations || [])
     .filter((v: any) => v.is_active !== false)
@@ -142,6 +228,8 @@ export const normalizeProduct = (row: any) => {
     about: row.about || "",
     features: row.features || [],
     imageUrl: row.image_url,
+    checkoutUrl: typeof row.metadata?.checkoutUrl === "string" ? row.metadata.checkoutUrl.trim() : "",
+    metadata: row.metadata || {},
     featured: row.is_featured,
     visible: row.is_active,
     keys,
@@ -172,17 +260,17 @@ export async function loadStore(token?: string) {
 
   const settings = settingsRes.data;
   if (settings) {
+    const paymentSettings = normalizePaymentSettings(settings.payments);
+    const { redirectUrl: _legacyRedirectUrl, ...storeSettings } = settings.store || {};
     store.SETTINGS = {
       ...store.SETTINGS,
       general: { ...store.SETTINGS.general, ...(settings.general || {}) },
-      store: { ...store.SETTINGS.store, ...(settings.store || {}) },
+      store: { ...store.SETTINGS.store, ...storeSettings },
       discord: { ...store.SETTINGS.discord, ...(settings.discord || {}) },
-      payments: settings.payments || [],
+      payments: paymentSettings,
     };
     store.APPEARANCE = settings.appearance || {};
-    store.PAYMENTS = Array.isArray(settings.payments)
-      ? settings.payments.filter((p: any) => p.enabled !== false).map((p: any) => p.name || p)
-      : Object.keys(settings.payments || {}).filter((k) => settings.payments[k]);
+    store.PAYMENTS = paymentBadgesFromSettings(paymentSettings);
     store.FAQ = settings.general?.faq || [];
   }
 
@@ -227,15 +315,18 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
   const licenses = licensesRes.data || [];
   const orders = ordersRes.data || [];
   const myTickets = myTicketsRes.data || [];
+  const displayName = profile?.display_name || authDisplayName(user);
+  const handle = profile?.discord_handle || profile?.email || authHandle(user);
+  const joinedAt = profile?.created_at || user.created_at;
 
   store.ACCOUNT = {
     user: {
-      name: profile?.display_name || user.email || "Account",
-      handle: profile?.discord_handle || profile?.email || user.email || "",
+      name: displayName,
+      handle,
       tier: profile?.tier || "MEMBER",
-      since: formatDate(profile?.created_at),
-      days: profile?.created_at ? Math.max(0, Math.round((Date.now() - new Date(profile.created_at).getTime()) / 86400000)) : 0,
-      hue: profile?.hue || 285,
+      since: formatDate(joinedAt),
+      days: joinedAt ? Math.max(0, Math.round((Date.now() - new Date(joinedAt).getTime()) / 86400000)) : 0,
+      hue: profile?.hue || stableHue(displayName),
       avatar: profile?.avatar_url || user.user_metadata?.avatar_url || null,
     },
     stats: {
@@ -266,7 +357,16 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
     })),
     tickets: myTickets.map((t: any) => {
       const messages = (t.ticket_messages || []).sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-      return { id: t.id, subject: t.subject, status: t.status, updated: relative(t.updated_at), preview: messages[messages.length - 1]?.body || "" };
+      return {
+        id: t.id,
+        subject: t.subject,
+        status: t.status,
+        priority: t.priority,
+        updated: relative(t.updated_at),
+        product: t.products?.name || "General support",
+        preview: messages[messages.length - 1]?.body || "",
+        thread: messages.map((m: any) => ({ from: m.author_type, t: relative(m.created_at), body: m.body })),
+      };
     }),
   };
 
@@ -311,14 +411,13 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
 }
 
 export async function saveSettings(settings: any, appearance?: any) {
+  const { redirectUrl: _legacyRedirectUrl, ...storeSettings } = settings.store || {};
   return adminDb.from("site_settings").upsert({
     id: true,
     general: settings.general || {},
-    store: settings.store || {},
+    store: storeSettings,
     discord: settings.discord || {},
-    payments: Array.isArray(settings.payments)
-      ? settings.payments
-      : Object.entries(settings.payments || {}).map(([name, enabled]) => ({ name, enabled })),
+    payments: serializePaymentSettings(settings.payments),
     appearance: appearance || {},
   });
 }
@@ -345,6 +444,7 @@ export async function saveProducts(products: any[]) {
       is_featured: Boolean(p.featured),
       is_active: p.visible !== false,
       sort_order: sortOrder,
+      metadata: { ...(p.metadata || {}), checkoutUrl: typeof p.checkoutUrl === "string" ? p.checkoutUrl.trim() : "" },
     });
     for (const [variantOrder, k] of (p.keys || []).entries()) {
       await adminDb.from("product_variations").upsert({

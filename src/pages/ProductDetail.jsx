@@ -1,18 +1,22 @@
 ﻿import React from 'react';
 
+import { checkoutUrlForProduct } from "../lib/product-model.js";
+
 /* CheapKeyz - Product detail screen */
-function ProductDetail({ product, go, openProduct, addToCart }) {
+function ProductDetail({ product, go, openProduct }) {
   const { PRODUCTS } = window.CK;
   const p = product;
   const [sel, setSel] = React.useState(() => {
     const i = (p.keys || []).findIndex((k) => k.best);
     return i >= 0 ? i : 0;
   });
-  const [added, setAdded] = React.useState(false);
   const related = PRODUCTS.filter((x) => x.id !== p.id && x.category === p.category).slice(0, 3);
   const fallback = PRODUCTS.filter((x) => x.id !== p.id).slice(0, 3);
   const recs = (related.length ? related : fallback);
   const chosen = (p.keys || [])[sel] || { label: "Unavailable", price: p.from || 0 };
+  const checkoutUrl = checkoutUrlForProduct(p);
+  const checkoutDisabled = p.status === "down" || !checkoutUrl;
+  const checkoutLabel = p.status === "down" ? "Temporarily unavailable" : !checkoutUrl ? "Checkout unavailable" : "Buy now";
 
   const reviews = [
     { u: "voidwalker", k: "1 Month", t: "Attached first try, zero crashes in two weeks. This is the one." , r: 5 },
@@ -20,7 +24,10 @@ function ProductDetail({ product, go, openProduct, addToCart }) {
     { u: " szn.4", k: "1 Week", t: "Support replaced my key in like 3 minutes when an update dropped. Solid.", r: 4 },
   ];
 
-  const doAdd = () => { addToCart(p, chosen); setAdded(true); setTimeout(() => setAdded(false), 1500); };
+  const buyNow = () => {
+    if (checkoutDisabled) return;
+    window.location.href = checkoutUrl;
+  };
 
   return (
     <div className="fade-in">
@@ -35,12 +42,12 @@ function ProductDetail({ product, go, openProduct, addToCart }) {
         </div>
       </div>
 
-      <div className="container" style={{ display: "grid", gridTemplateColumns: "1fr 380px", gap: 36, padding: "26px 28px 50px", alignItems: "start" }}>
+      <div className="container ck-product-layout" style={{ display: "grid", gridTemplateColumns: "1fr 380px", gap: 36, padding: "26px 28px 50px", alignItems: "start" }}>
         {/* ===== left ===== */}
         <div>
           {/* hero block */}
           <div className="card surface-grad" style={{ padding: 0, overflow: "hidden" }}>
-            <div className="texture-dots" style={{
+            <div className="texture-dots ck-product-hero-media" style={{
               height: 200, position: "relative", borderBottom: "1px solid var(--border-soft)", overflow: "hidden",
               background: "radial-gradient(120% 130% at 85% -10%, var(--accent-soft) 0%, transparent 50%), oklch(0.155 0.007 274)",
               display: "flex", alignItems: "center", gap: 24, padding: "0 36px",
@@ -77,7 +84,7 @@ function ProductDetail({ product, go, openProduct, addToCart }) {
           {/* features */}
           <div style={{ marginTop: 22 }}>
             <div className="eyebrow" style={{ marginBottom: 14 }}>What's included</div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+            <div className="ck-product-features" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
               {p.features.map((f) => (
                 <div key={f} className="card row gap" style={{ padding: "13px 16px" }}>
                   <span style={{ display: "grid", placeItems: "center", width: 22, height: 22, borderRadius: 7, background: "var(--accent-soft)", color: "var(--accent-hi)", flexShrink: 0 }}>
@@ -138,7 +145,7 @@ function ProductDetail({ product, go, openProduct, addToCart }) {
         </div>
 
         {/* ===== right sticky purchase ===== */}
-        <aside style={{ position: "sticky", top: 84 }}>
+        <aside className="ck-product-purchase" style={{ position: "sticky", top: 84 }}>
           <div className="card" style={{ padding: 22, boxShadow: "var(--sh)" }}>
             <div className="eyebrow" style={{ marginBottom: 14 }}>Choose your key</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
@@ -170,14 +177,9 @@ function ProductDetail({ product, go, openProduct, addToCart }) {
               <Price value={chosen.price} size={28} />
             </div>
 
-            <button className="btn btn-accent btn-block btn-lg" onClick={doAdd} disabled={p.status === "down"}
-              style={{ opacity: p.status === "down" ? 0.5 : 1, cursor: p.status === "down" ? "not-allowed" : "pointer" }}>
-              {added ? <><Icon name="check" size={17} stroke={2.2} /> Added to cart</> :
-                p.status === "down" ? "Temporarily unavailable" :
-                <><Icon name="cart" size={16} /> Add to cart</>}
-            </button>
-            <button className="btn btn-ghost btn-block" style={{ marginTop: 10 }} onClick={() => { doAdd(); go("account"); }} disabled={p.status === "down"}>
-              <Icon name="bolt" size={16} /> Buy now
+            <button className="btn btn-accent btn-block btn-lg" onClick={buyNow} disabled={checkoutDisabled}
+              style={{ opacity: checkoutDisabled ? 0.5 : 1, cursor: checkoutDisabled ? "not-allowed" : "pointer" }}>
+              {checkoutDisabled ? checkoutLabel : <><Icon name="bolt" size={16} /> {checkoutLabel}</>}
             </button>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 11, marginTop: 18 }}>
@@ -197,8 +199,8 @@ function ProductDetail({ product, go, openProduct, addToCart }) {
       {/* related */}
       <div className="container" style={{ padding: "10px 28px 70px" }}>
         <div className="eyebrow" style={{ marginBottom: 18 }}>You might also like</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
-          {recs.map((rp, i) => <ProductCard key={rp.id} p={rp} index={i} onOpen={openProduct} onAdd={addToCart} />)}
+        <div className="ck-related-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
+          {recs.map((rp, i) => <ProductCard key={rp.id} p={rp} index={i} onOpen={openProduct} />)}
         </div>
       </div>
     </div>
