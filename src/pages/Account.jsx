@@ -30,6 +30,17 @@ function Account({ go, isLoggedIn, accountLoading = false, loginWithDiscord, log
   const activeTicket = a.tickets.find((t) => t.id === activeTicketId) || a.tickets[0] || null;
   const supportProducts = (window.CK?.PRODUCTS || []).filter((p) => p.visible !== false);
 
+  React.useEffect(() => {
+    if (!isLoggedIn || !window.CKData?.loadCheapKeyzStore) return;
+    let live = true;
+    const tick = async () => {
+      await window.CKData.loadCheapKeyzStore();
+      if (live) syncSupport();
+    };
+    const id = window.setInterval(tick, 3000);
+    return () => { live = false; window.clearInterval(id); };
+  }, [isLoggedIn]);
+
   if (accountLoading) return <AccountGate go={go} mode="checking" />;
   if (!isLoggedIn) return <AccountGate go={go} mode="login" loginWithDiscord={loginWithDiscord} />;
 
@@ -59,10 +70,10 @@ function Account({ go, isLoggedIn, accountLoading = false, loginWithDiscord, log
   };
 
   const replySupportTicket = async () => {
-    if (!activeTicket || !replyText.trim()) return;
+    if (!activeTicket || activeTicket.status === "closed" || !replyText.trim()) return;
     setTicketError("");
     setTicketBusy("reply");
-    const res = await window.CKData.replyToTicket(activeTicket.id, replyText);
+    const res = await window.CKData.replyToTicket(activeTicket.id, replyText, "user");
     setTicketBusy("");
     if (res.error) {
       setTicketError(res.error.message || "Could not send reply");
@@ -234,12 +245,13 @@ function Account({ go, isLoggedIn, accountLoading = false, loginWithDiscord, log
                   </div>
                   <div className="acc-thread-compose">
                     <textarea
-                      placeholder={activeTicket.status === "closed" ? "Reply to reopen this ticket." : "Add a reply..."}
+                      placeholder={activeTicket.status === "closed" ? "Closed tickets cannot receive replies." : "Add a reply..."}
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
+                      disabled={activeTicket.status === "closed"}
                       onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) replySupportTicket(); }}
                     />
-                    <button className="btn btn-accent btn-sm" onClick={replySupportTicket} disabled={ticketBusy === "reply" || !replyText.trim()}>
+                    <button className="btn btn-accent btn-sm" onClick={replySupportTicket} disabled={activeTicket.status === "closed" || ticketBusy === "reply" || !replyText.trim()}>
                       <Icon name="arrow" size={14} /> {ticketBusy === "reply" ? "Sending" : "Reply"}
                     </button>
                   </div>

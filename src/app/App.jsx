@@ -5,19 +5,20 @@ import { accountRouteMode, dashboardRouteMode, privateStoreRouteStatus } from ".
 import { supabase } from "../lib/supabase";
 
 const APPEARANCE_EVENT = "cheapkeyz:appearance";
+const CURRENCY_EVENT = "cheapkeyz:currency";
 const NOISE_URI = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E\")";
 
 function fallbackAppearance() {
   return {
     colors: {
-      accent: "#7c3aed", accentBright: "#b794f6", accentDim: "#5b21b6",
-      bg: "#1a1a1a", surface: "#222127", surface2: "#2c2b33", border: "#3a3942",
+      accent: "#0ea5e9", accentBright: "#7dd3fc", accentDim: "#0369a1",
+      bg: "#0c1620", surface: "#13212e", surface2: "#1b2c3c", border: "#29465d",
       text: "#f5f5f7", textSecondary: "#b3b2bd", textTertiary: "#76757f",
       success: "#34d399", warning: "#fbbf24", danger: "#f87171",
     },
-    typography: { fontFamily: "Geist, system-ui, sans-serif", headingSize: 36, bodySize: 15, letterSpacing: -0.01, lineHeight: 1.55, fontWeight: "400" },
+    typography: { fontFamily: "Geist, system-ui, sans-serif", headingSize: 40, bodySize: 15, letterSpacing: 0, lineHeight: 1.55, fontWeight: "400" },
     background: {
-      type: "gradient", color1: "#161519", color2: "#1f1e24", color3: "#2a1840",
+      type: "gradient", color1: "#0c1620", color2: "#0e3a5f", color3: "#0891b2",
       gradientAngle: 180, radialPos: "top", animatedSpeed: 12,
       imageUrl: "", imageBlur: 0, imageDim: 40,
       pattern: "none", patternColor: "#ffffff", patternSize: 22, patternOpacity: 0.05,
@@ -154,6 +155,7 @@ function appearanceClasses(app) {
     fx.glowButtons && "ck-glow-buttons",
     fx.neonText && "ck-neon-text",
     fx.shimmer && "ck-shimmer",
+    fx.parallax && "ck-parallax",
     !fx.cardHoverLift && "ck-card-hover-off",
   ].filter(Boolean).join(" ");
 }
@@ -168,6 +170,7 @@ function appearanceVars(app) {
   const accentInk = accentInkFor(c.accentBright, c.accent, c.accentDim);
   return {
     "--font": t.fontFamily,
+    "--ck-heading-size": `${Number(t.headingSize || 40)}px`,
     "--bg": c.bg,
     "--bg-grad-top": c.surface,
     "--surface": c.surface,
@@ -210,6 +213,7 @@ function appearanceVars(app) {
     "--ck-footer-bg": c.bg,
     "--ck-cursor-x": "50vw",
     "--ck-cursor-y": "32vh",
+    "--ck-scroll-y": "0px",
   };
 }
 
@@ -219,6 +223,9 @@ function AppearanceBackdrop({ appearance }) {
   const pattern = patternCSS(bg);
   const imageBlur = bg.type === "image" ? Number(bg.imageBlur || 0) : 0;
   const vignette = Number(bg.vignette ? bg.vignetteStrength : fx.vignetteStrength);
+  const transforms = [];
+  if (fx.parallax) transforms.push("translate3d(0, calc(var(--ck-scroll-y, 0px) * -0.08), 0)");
+  if (imageBlur || fx.parallax) transforms.push(`scale(${imageBlur ? 1.08 : 1.04})`);
   return (
     <div className="ck-backdrop" aria-hidden="true">
       <div
@@ -228,7 +235,7 @@ function AppearanceBackdrop({ appearance }) {
           backgroundSize: bg.type === "animated" ? "300% 300%" : "cover",
           animation: bg.type === "animated" ? `ckBgFlow ${bg.animatedSpeed}s ease infinite` : "none",
           filter: imageBlur ? `blur(${imageBlur}px)` : "none",
-          transform: imageBlur ? "scale(1.08)" : "none",
+          transform: transforms.length ? transforms.join(" ") : "none",
         }}
       />
       {pattern && <div className="ck-bg-pattern" style={pattern} />}
@@ -253,14 +260,24 @@ function AppearanceDynamicStyles({ appearance }) {
         #scrollroot .ck-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; filter: ${gradeCSS(fx)}; }
         #scrollroot .ck-bg-paint, #scrollroot .ck-bg-pattern, #scrollroot .ck-bg-mesh, #scrollroot .ck-follow-glow, #scrollroot .ck-bg-scanlines, #scrollroot .ck-bg-grain, #scrollroot .ck-bg-vignette, #scrollroot .ck-cursor-glow { position: absolute; inset: 0; pointer-events: none; }
         #scrollroot .ck-bg-pattern { opacity: 1; }
-        #scrollroot .ck-bg-mesh { background: radial-gradient(44% 48% at 82% 8%, var(--accent-glow), transparent), radial-gradient(38% 42% at 8% 86%, var(--accent-soft), transparent); }
-        #scrollroot .ck-follow-glow { background: radial-gradient(560px circle at var(--ck-cursor-x) var(--ck-cursor-y), var(--accent-glow), transparent 62%); opacity: 0.52; }
+        #scrollroot .ck-bg-mesh { background: radial-gradient(720px 540px at 62% 28%, var(--accent-glow) 0%, transparent 72%), radial-gradient(640px 520px at 22% 78%, var(--accent-soft) 0%, transparent 74%); }
+        #scrollroot .ck-follow-glow { background: radial-gradient(680px 520px at 58% 24%, var(--accent-glow) 0%, transparent 74%); opacity: 0.38; }
         #scrollroot .ck-bg-scanlines { background-image: repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0, rgba(0,0,0,0.18) 1px, transparent 1px, transparent 3px); mix-blend-mode: multiply; }
         #scrollroot .ck-bg-grain { background-image: ${NOISE_URI}; mix-blend-mode: overlay; }
         #scrollroot .ck-cursor-glow { background: radial-gradient(420px circle at var(--ck-cursor-x) var(--ck-cursor-y), var(--accent-glow), transparent 58%); opacity: 0.9; }
         #scrollroot .ck-content { position: relative; z-index: 1; min-height: 100%; display: flex; flex-direction: column; filter: ${gradeCSS(fx)}; padding-top: 68px; }
         #scrollroot .ck-content.no-nav { padding-top: 0; }
         #scrollroot .ck-main { flex: 1 0 auto; min-width: 0; }
+        #scrollroot .display { font-size: var(--ck-heading-size); letter-spacing: 0; }
+        #scrollroot.ck-parallax .ck-bg-paint { will-change: transform; }
+        #scrollroot .ck-first-paint { min-height: 100vh; display: grid; place-items: center; background: #101214; color: #f4f4f5; }
+        #scrollroot .ck-first-paint-inner { width: min(860px, calc(100vw - 40px)); display: grid; gap: 18px; }
+        #scrollroot .ck-first-paint-bar, #scrollroot .ck-first-paint-card { background: linear-gradient(100deg, #1f2326 30%, #2a2f33 50%, #1f2326 70%); background-size: 200% 100%; animation: ckFirstPaint 1.2s ease infinite; border-radius: 8px; }
+        #scrollroot .ck-first-paint-bar { height: 14px; }
+        #scrollroot .ck-first-paint-card { height: 132px; border: 1px solid #2f3438; }
+        #scrollroot .ck-first-paint-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        @keyframes ckFirstPaint { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        @media (max-width: 700px) { #scrollroot .ck-first-paint-grid { grid-template-columns: 1fr; } }
         #scrollroot footer { flex-shrink: 0; }
         #scrollroot .dsh { background: transparent; }
         #scrollroot.ck-no-animations *, #scrollroot.ck-no-animations *::before, #scrollroot.ck-no-animations *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
@@ -279,6 +296,23 @@ function AppearanceDynamicStyles({ appearance }) {
   );
 }
 
+function FirstPaintSkeleton() {
+  return (
+    <div className="ck-first-paint" aria-busy="true" aria-label="Loading storefront">
+      <div className="ck-first-paint-inner">
+        <div className="ck-first-paint-bar" style={{ width: "28%" }} />
+        <div className="ck-first-paint-bar" style={{ width: "64%", height: 42 }} />
+        <div className="ck-first-paint-bar" style={{ width: "48%" }} />
+        <div className="ck-first-paint-grid">
+          <div className="ck-first-paint-card" />
+          <div className="ck-first-paint-card" />
+          <div className="ck-first-paint-card" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProductRoute({ go, openProduct }) {
   const { productId } = useParams();
   const products = window.CK?.PRODUCTS || [];
@@ -289,6 +323,7 @@ function ProductRoute({ go, openProduct }) {
   }
 
   if (!product) return <NotFound go={go} />;
+  if (product.visible === false && !window.CK?.IS_ADMIN) return <NotFound go={go} />;
 
   return <ProductDetail product={product} go={go} openProduct={openProduct} />;
 }
@@ -309,6 +344,8 @@ function AppShell() {
   const [revalidating, setRevalidating] = React.useState(true);
   const [hasLoadedStore, setHasLoadedStore] = React.useState(false);
   const [, setStoreRevision] = React.useState(0);
+  const [, setStatusRevision] = React.useState(0);
+  const [, setCurrencyRevision] = React.useState(0);
   const [appearance, setAppearance] = React.useState(() => mergeAppearanceConfig(window.CK?.APPEARANCE));
   const scrollRef = React.useRef(null);
   const storeRequestRef = React.useRef(0);
@@ -369,6 +406,28 @@ function AppShell() {
     return () => window.removeEventListener(APPEARANCE_EVENT, onAppearance);
   }, []);
 
+  React.useEffect(() => {
+    const onCurrency = () => setCurrencyRevision((value) => value + 1);
+    window.addEventListener(CURRENCY_EVENT, onCurrency);
+    return () => window.removeEventListener(CURRENCY_EVENT, onCurrency);
+  }, []);
+
+  React.useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/status", { headers: { accept: "application/json" } });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) return;
+        window.CK_STATUS_EXPLOITS = Array.isArray(json.exploits) ? json.exploits : [];
+        if (live) setStatusRevision((v) => v + 1);
+      } catch {
+        /* Status links fall back to their manual label when the live feed is unavailable. */
+      }
+    })();
+    return () => { live = false; };
+  }, [hasLoadedStore]);
+
   // Keep auth-driven views in sync with Supabase without doing async work inside
   // Supabase's callback.
   React.useEffect(() => {
@@ -400,6 +459,11 @@ function AppShell() {
     }, 9000);
     return () => window.clearTimeout(id);
   }, [authStatus]);
+
+  React.useEffect(() => {
+    const name = window.CK?.SETTINGS?.general?.storeName || "CheapKeyz";
+    document.title = path === "/" ? name : `${name} - ${path.split("/").filter(Boolean)[0] || "Home"}`;
+  }, [path, hasLoadedStore]);
 
   const scrollTop = React.useCallback(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -438,17 +502,38 @@ function AppShell() {
     scrollTop();
   }, [navigate, scrollTop]);
 
+  const clampCursor = React.useCallback((event) => {
+    const inset = Math.min(320, Math.max(120, Math.min(event.currentTarget.clientWidth, event.currentTarget.clientHeight) * 0.24));
+    return {
+      x: Math.min(Math.max(event.clientX, inset), event.currentTarget.clientWidth - inset),
+      y: Math.min(Math.max(event.clientY, inset), event.currentTarget.clientHeight - inset),
+    };
+  }, []);
+
   const handlePointerMove = React.useCallback((event) => {
     if (!scrollRef.current) return;
-    scrollRef.current.style.setProperty("--ck-cursor-x", `${event.clientX}px`);
-    scrollRef.current.style.setProperty("--ck-cursor-y", `${event.clientY}px`);
+    const cursor = clampCursor(event);
+    scrollRef.current.style.setProperty("--ck-cursor-x", `${cursor.x}px`);
+    scrollRef.current.style.setProperty("--ck-cursor-y", `${cursor.y}px`);
+  }, [clampCursor]);
+
+  const handleScroll = React.useCallback((event) => {
+    event.currentTarget.style.setProperty("--ck-scroll-y", `${event.currentTarget.scrollTop || 0}px`);
   }, []);
 
   const isDashboard = path === "/dashboard";
   const isProductPath = path.startsWith("/shop/");
   const maintenance = Boolean(window.CK?.SETTINGS?.store?.maintenance) && !isDashboard;
+  const hasCachedPublicStore = Boolean(
+    (window.CK?.PRODUCTS || []).length ||
+    (window.CK?.CATEGORIES || []).length > 1 ||
+    (window.CK?.FAQ || []).length ||
+    window.CK?.APPEARANCE?.colors ||
+    window.CK?.SETTINGS?.general?.tagline
+  );
+  const publicStoreReady = hasLoadedStore || hasCachedPublicStore;
 
-  const showChrome = !isDashboard && !maintenance;
+  const showChrome = !isDashboard && !maintenance && publicStoreReady;
   const isLoggedIn = authStatus === "signed_in";
   const storeStatus = privateStoreRouteStatus({ revalidating, hasLoadedStore });
   const accountMode = accountRouteMode({ authStatus, storeStatus });
@@ -459,6 +544,7 @@ function AppShell() {
     height: "100vh",
     overflowY: "auto",
     overflowX: "hidden",
+    scrollbarGutter: "stable",
     position: "relative",
     background: "var(--bg)",
     fontFamily: appearance.typography.fontFamily,
@@ -471,14 +557,16 @@ function AppShell() {
   const p = { go, openProduct };
 
   return (
-    <div id="scrollroot" ref={scrollRef} className={appearanceClasses(appearance)} style={rootStyle} onPointerMove={handlePointerMove}>
+    <div id="scrollroot" ref={scrollRef} className={appearanceClasses(appearance)} style={rootStyle} onPointerMove={handlePointerMove} onScroll={handleScroll}>
       <AppearanceDynamicStyles appearance={appearance} />
       <AppearanceBackdrop appearance={appearance} />
       <div className={`ck-content${showChrome ? "" : " no-nav"}`}>
         {showChrome && <Nav path={path} go={go} />}
 
         <main className="ck-main">
-        {activeProduct ? (
+        {!publicStoreReady && !isDashboard ? (
+          <FirstPaintSkeleton />
+        ) : activeProduct ? (
           <ProductDetail
             product={activeProduct}
             go={(r) => { setActiveProduct(null); if (r !== "product") go(r); }}
@@ -491,7 +579,7 @@ function AppShell() {
             <Route path="/" element={<Home {...p} />} />
             <Route path="/shop" element={<Shop {...p} />} />
             <Route path="/shop/:productId" element={<ProductRoute {...p} />} />
-            <Route path="/status" element={<Status go={go} />} />
+            <Route path="/status" element={<Status go={go} openProduct={openProduct} />} />
             <Route path="/account" element={<Account go={go} openProduct={openProduct} isLoggedIn={isLoggedIn} accountLoading={accountMode === "checking"} loginWithDiscord={loginWithDiscord} logout={logout} />} />
             {/* Private route: only active admins (Owner/Admin/Support) see the dashboard.
                 Everyone else — logged out or not an admin — gets a 404, so the

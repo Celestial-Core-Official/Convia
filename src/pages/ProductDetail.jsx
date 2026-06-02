@@ -1,22 +1,26 @@
 ﻿import React from 'react';
 
 import { checkoutUrlForProduct } from "../lib/product-model.js";
+import { productPlatformLabel, productStatusView } from "../lib/status-model.js";
 
 /* CheapKeyz - Product detail screen */
 function ProductDetail({ product, go, openProduct }) {
   const { PRODUCTS } = window.CK;
   const p = product;
+  const publicProducts = (PRODUCTS || []).filter((x) => x.visible !== false || window.CK?.IS_ADMIN);
   const [sel, setSel] = React.useState(() => {
     const i = (p.keys || []).findIndex((k) => k.best);
     return i >= 0 ? i : 0;
   });
-  const related = PRODUCTS.filter((x) => x.id !== p.id && x.category === p.category).slice(0, 3);
-  const fallback = PRODUCTS.filter((x) => x.id !== p.id).slice(0, 3);
+  const related = publicProducts.filter((x) => x.id !== p.id && x.category === p.category).slice(0, 3);
+  const fallback = publicProducts.filter((x) => x.id !== p.id).slice(0, 3);
   const recs = (related.length ? related : fallback);
   const chosen = (p.keys || [])[sel] || { label: "Unavailable", price: p.from || 0 };
-  const checkoutUrl = checkoutUrlForProduct(p);
-  const checkoutDisabled = p.status === "down" || !checkoutUrl;
-  const checkoutLabel = p.status === "down" ? "Temporarily unavailable" : !checkoutUrl ? "Checkout unavailable" : "Buy now";
+  const statusView = productStatusView(p, window.CK_STATUS_EXPLOITS || []);
+  const checkoutUrl = checkoutUrlForProduct(p, chosen.id);
+  const checkoutDisabled = statusView.status === "down" || !checkoutUrl;
+  const checkoutLabel = statusView.status === "down" ? "Temporarily unavailable" : !checkoutUrl ? "Checkout unavailable" : "Buy now";
+  const platformLabel = productPlatformLabel(p);
 
   const reviews = [
     { u: "voidwalker", k: "1 Month", t: "Attached first try, zero crashes in two weeks. This is the one." , r: 5 },
@@ -27,6 +31,11 @@ function ProductDetail({ product, go, openProduct }) {
   const buyNow = () => {
     if (checkoutDisabled) return;
     window.location.href = checkoutUrl;
+  };
+
+  const openStatus = (event) => {
+    event.preventDefault();
+    go("status");
   };
 
   return (
@@ -65,17 +74,24 @@ function ProductDetail({ product, go, openProduct }) {
               )}
               <div style={{ position: "relative", zIndex: 1 }}>
                 <span className="badge badge-accent" style={{ marginBottom: 12 }}>{p.tier}</span>
-                <h1 className="display" style={{ fontSize: 40 }}>{p.name}</h1>
+                <h1 className="display" style={{ fontSize: "var(--ck-heading-size)" }}>{p.name}</h1>
               </div>
               <div style={{ marginLeft: "auto", alignSelf: "flex-start", marginTop: 24, position: "relative", zIndex: 1 }}><Stars value={p.rating} size={15} /></div>
             </div>
             <div style={{ padding: "22px 36px 26px" }}>
               <div className="row" style={{ gap: 18, flexWrap: "wrap" }}>
-                <StatusBadge status={p.status} label={p.statusLabel} />
-                <span className="faint">·</span>
+                {statusView.status !== "none" && (
+                  <>
+                    <a href="/status" onClick={openStatus}>
+                      <StatusBadge status={statusView.status} label={statusView.label} color={statusView.color} />
+                    </a>
+                    {p.visible === false && window.CK?.IS_ADMIN && <span className="badge">Hidden</span>}
+                    <span className="faint">·</span>
+                  </>
+                )}
                 <span className="row gap-sm faint" style={{ fontSize: 13 }}><Icon name="download" size={15} /> {p.sales.toLocaleString()} sold</span>
                 <span className="faint">·</span>
-                <span className="row gap-sm faint" style={{ fontSize: 13 }}><Icon name="layers" size={15} /> {p.platform.join(", ")} · {p.arch}</span>
+                <span className="row gap-sm faint" style={{ fontSize: 13 }}><Icon name="layers" size={15} /> {platformLabel}</span>
               </div>
               <p style={{ fontSize: 16, lineHeight: 1.65, marginTop: 18, color: "var(--text-2)", maxWidth: 640 }}>{p.about}</p>
             </div>
@@ -102,9 +118,8 @@ function ProductDetail({ product, go, openProduct }) {
             <div className="card" style={{ padding: "4px 20px" }}>
               {[
                 ["Category", p.category],
-                ["Platform", p.platform.join(" · ")],
-                ["Architecture", p.arch],
-                ["Current status", p.statusLabel],
+                ["Platform", platformLabel],
+                ...(statusView.status === "none" ? [] : [["Current status", statusView.label]]),
                 ["Update channel", "Automatic"],
                 ["Delivery", "Instant · on-screen + email"],
               ].map(([k, v], i, arr) => (
@@ -166,7 +181,7 @@ function ProductDetail({ product, go, openProduct }) {
                     <span style={{ fontSize: 14, fontWeight: 500, whiteSpace: "nowrap" }}>{k.label}</span>
                     {k.best && <span className="badge badge-accent" style={{ fontSize: 9, padding: "2px 6px", flexShrink: 0 }}>Best value</span>}
                   </span>
-                  <span className="mono" style={{ fontSize: 15, fontWeight: 600 }}>${k.price.toFixed(2)}</span>
+                  <span className="mono" style={{ fontSize: 15, fontWeight: 600 }}>{formatPrice(k.price)}</span>
                 </button>
               ))}
             </div>

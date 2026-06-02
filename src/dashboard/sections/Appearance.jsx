@@ -111,6 +111,11 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
         .app-fx-row:last-child { border-bottom: none; }
         .app-fx-name { font-size: 13.5px; font-weight: 500; }
         .app-fx-desc { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+        .app-font-list { display: grid; gap: 8px; }
+        .app-font-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); transition: all 0.15s var(--ease); }
+        .app-font-row:hover, .app-font-row.on { border-color: var(--accent-line); color: var(--text); background: var(--accent-soft); }
+        .app-css-ref { padding: 12px 13px; margin-bottom: 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--text-3); font-size: 12px; line-height: 1.6; }
+        .app-css-ref b { color: var(--text-2); }
 
         /* preview */
         .app-preview { position: sticky; top: 100px; }
@@ -207,11 +212,14 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
             <div className="app-sec-sub">Fonts, sizes and rhythm across the site.</div>
             <div className="dsh-field">
               <label className="dsh-label">Font family</label>
-              <select className="dsh-select" value={t.fontFamily} onChange={(e) => set("typography", "fontFamily", e.target.value)}>
+              <div className="app-font-list">
                 {fontFamilyOptions.map((font) => (
-                  <option key={font.value} value={font.value}>{font.label}</option>
+                  <button key={font.value} className={`app-font-row ${t.fontFamily === font.value ? "on" : ""}`} style={{ fontFamily: font.value }} onClick={() => set("typography", "fontFamily", font.value)}>
+                    <span>{font.label}</span>
+                    <span className="mono">Aa</span>
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
             {[
               { key: "headingSize", name: "Heading size", min: 24, max: 56, step: 1, unit: "px" },
@@ -364,17 +372,6 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
                 </>
               )}
             </div>
-
-            {/* VIGNETTE */}
-            <div className="app-sec">
-              <div className="app-fx-row" style={{ paddingTop: 0 }}>
-                <div><div className="app-fx-name">Vignette</div><div className="app-fx-desc">Darken the edges of the page</div></div>
-                <div className={`dsh-toggle ${bg.vignette ? "on" : ""}`} onClick={() => set("background", "vignette", !bg.vignette)} />
-              </div>
-              {bg.vignette && (
-                <div className="app-slider-row" style={{ marginBottom: 0 }}><div className="app-slider-head"><span className="app-slider-name">Strength</span><span className="app-slider-val">{bg.vignetteStrength}%</span></div><input className="app-range" type="range" min="10" max="90" value={bg.vignetteStrength} onChange={(e) => set("background", "vignetteStrength", parseInt(e.target.value))} /></div>
-              )}
-            </div>
           </>
         )}
 
@@ -469,7 +466,12 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
           <div className="app-sec">
             <div className="app-sec-title">Custom CSS</div>
             <div className="app-sec-sub">Inject raw CSS for full control. Applied site-wide.</div>
-            <textarea className="dsh-textarea" style={{ fontFamily: "var(--mono)", fontSize: 12.5, minHeight: 260 }} value={siteConfig.advanced.customCSS} onChange={(e) => set("advanced", "customCSS", e.target.value)} placeholder={"/* e.g. */\n.btn-accent { text-transform: uppercase; }"} />
+            <div className="app-css-ref">
+              <b>Hooks:</b> #scrollroot, .card, .btn, .btn-accent, .display, .status, .spec-pill, .ck-appearance, .ck-content, .ck-main, .ck-backdrop, .dsh-card, .dsh-btn, .dsh-top, .dsh-navitem, .prd-card, .tkt-item.
+              <br />
+              <b>Variables:</b> --accent, --accent-hi, --accent-dim, --accent-soft, --bg, --surface, --surface-2, --surface-3, --text, --text-2, --text-3, --border, --r, --r-sm, --sh, --ck-heading-size.
+            </div>
+            <textarea className="dsh-textarea" style={{ fontFamily: "var(--mono)", fontSize: 12.5, minHeight: 260 }} value={siteConfig.advanced.customCSS} onChange={(e) => set("advanced", "customCSS", e.target.value)} placeholder={"#scrollroot .btn-accent { text-transform: uppercase; }\n#scrollroot .card { border-color: var(--accent-line); }\n#scrollroot { --custom-focus: var(--accent); }"} />
           </div>
         )}
       </div>
@@ -503,7 +505,7 @@ function DashAppearance({ siteConfig, setSiteConfig }) {
 
             <div style={{ position: "relative" }}>
               <div className="app-prev-nav" style={fx.glassNav ? { backdropFilter: "blur(6px)", background: hexA(c.surface, 0.4), margin: "-22px -22px 16px", padding: "12px 22px", borderBottom: `1px solid ${hexA(c.border, 0.6)}` } : null}>
-                <span className="app-prev-brand" style={{ color: c.text }}>CheapKeyz</span>
+                <span className="app-prev-brand" style={{ color: c.text }}>{storeName()}</span>
                 <span className="app-prev-pill" style={{ background: hexA(c.accent, 0.16), color: c.accentBright, border: `1px solid ${hexA(c.accent, 0.4)}` }}>SALE</span>
               </div>
               <div className="app-prev-h1" style={{ fontSize: t.headingSize * 0.62, letterSpacing: t.letterSpacing + "em", color: fx.neonText ? c.accentBright : c.text, textShadow: fx.neonText ? `0 0 ${8 + fx.glowIntensity / 5}px ${hexA(c.accent, 0.8)}` : "none" }}>{txt.heroTitle}</div>

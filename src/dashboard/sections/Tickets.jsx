@@ -14,6 +14,12 @@ function DashTickets() {
   const [tab, setTab] = React.useState("open");
   const [busy, setBusy] = React.useState("");
   const [error, setError] = React.useState("");
+  const adminProfile = React.useMemo(() => {
+    const acct = window.CK?.ACCOUNT?.user || {};
+    const roster = (window.CK?.ADMINS || []).find((a) => a.you) || {};
+    const name = acct.name || roster.name || "Support";
+    return { name, avatar: acct.avatar || roster.avatar || null, initial: (name[0] || "S").toUpperCase() };
+  }, []);
 
   const syncTickets = React.useCallback(() => {
     const next = window.CK?.TICKETS || [];
@@ -24,6 +30,16 @@ function DashTickets() {
   React.useEffect(() => {
     syncTickets();
   }, [syncTickets]);
+
+  React.useEffect(() => {
+    const refresh = async () => {
+      if (busy || !window.CKData?.loadCheapKeyzStore) return;
+      await window.CKData.loadCheapKeyzStore();
+      syncTickets();
+    };
+    const id = window.setInterval(refresh, 3000);
+    return () => window.clearInterval(id);
+  }, [busy, syncTickets]);
 
   const active = tickets.find((t) => t.id === activeId);
   const counts = {
@@ -50,14 +66,14 @@ function DashTickets() {
   };
 
   const send = async () => {
-    if (!reply.trim()) return;
+    if (!reply.trim() || active?.status === "closed") return;
     setError("");
     setBusy(`reply:${activeId}`);
     const message = reply.trim();
     const previous = tickets;
-    setTickets((ts) => ts.map((t) => (t.id === activeId ? { ...t, thread: [...t.thread, { from: "admin", t: "just now", body: message }], updated: "just now", status: "pending" } : t)));
+    setTickets((ts) => ts.map((t) => (t.id === activeId ? { ...t, thread: [...(t.thread || []), { from: "admin", t: "just now", body: message, authorName: adminProfile.name, avatar: adminProfile.avatar }], updated: "just now" } : t)));
     setReply("");
-    const res = await window.CKData.replyToTicket(activeId, message);
+    const res = await window.CKData.replyToTicket(activeId, message, "admin");
     setBusy("");
     if (res.error) {
       setTickets(previous);
@@ -69,6 +85,7 @@ function DashTickets() {
   };
 
   const prioColor = { high: "var(--down)", med: "var(--warn)", low: "var(--text-3)" };
+  const labelize = (value) => String(value || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
   return (
     <div className="tkt">
@@ -85,7 +102,8 @@ function DashTickets() {
         .tkt-item:hover { background: var(--surface-2); }
         .tkt-item.sel { background: var(--surface-2); }
         .tkt-item.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
-        .tkt-av { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #fff; flex-shrink: 0; }
+        .tkt-av { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #fff; flex-shrink: 0; overflow: hidden; }
+        .tkt-av img, .tkt-msg-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .tkt-mid { flex: 1; min-width: 0; }
         .tkt-subj { font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .tkt-prev { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
@@ -114,6 +132,8 @@ function DashTickets() {
         .tkt-msg.admin .tkt-bubble { background: linear-gradient(180deg, var(--accent), var(--accent-dim)); color: var(--accent-ink); border-top-right-radius: 4px; }
         .tkt-msg-t { font-family: var(--mono); font-size: 10px; color: var(--text-4); margin-top: 5px; }
         .tkt-msg.admin .tkt-msg-t { text-align: right; }
+        .tkt-msg-name { font-size: 11.5px; font-weight: 600; color: var(--text-3); margin-bottom: 5px; }
+        .tkt-msg.admin .tkt-msg-name { text-align: right; color: var(--accent-hi); }
 
         .tkt-compose { padding: 16px 22px; border-top: 1px solid var(--border-soft); display: flex; gap: 11px; align-items: flex-end; }
         .tkt-compose textarea { flex: 1; resize: none; min-height: 44px; max-height: 120px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text); font-family: inherit; font-size: 13.5px; line-height: 1.5; }
@@ -121,6 +141,7 @@ function DashTickets() {
         .tkt-send { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--r-sm); background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: var(--accent-ink); transition: all 0.15s var(--ease); }
         .tkt-send:hover { filter: brightness(1.1); transform: translateY(-1px); }
         .tkt-send:disabled, .tkt-sbtn:disabled { opacity: 0.58; cursor: not-allowed; transform: none; filter: none; }
+        .tkt-closed-note { padding: 12px 22px 0; font-size: 12.5px; color: var(--ok); }
         .tkt-error { grid-column: 1 / -1; padding: 10px 12px; border-radius: var(--r-sm); color: var(--down); background: var(--down-bg); border: 1px solid color-mix(in srgb, var(--down) 45%, transparent); font-size: 12.5px; }
         .tkt-empty { flex: 1; display: grid; place-items: center; color: var(--text-4); font-size: 13.5px; }
 
@@ -140,15 +161,16 @@ function DashTickets() {
         </div>
         <div className="tkt-list">
           {list.map((t) => {
-            const last = t.thread[t.thread.length - 1] || { from: "user", body: "" };
+            const thread = t.thread || [];
+            const last = thread[thread.length - 1] || { from: "user", body: "" };
             return (
               <div key={t.id} className={`tkt-item ${t.id === activeId ? "sel" : ""}`} onClick={() => setActiveId(t.id)}>
-                <div className="tkt-av" style={{ background: `linear-gradient(150deg, oklch(0.62 0.19 ${t.hue}), oklch(0.45 0.15 ${t.hue}))` }}>{t.user[0].toUpperCase()}</div>
+                <TicketAvatar className="tkt-av" name={t.user} avatar={t.avatar || t.userAvatar} hue={t.hue} />
                 <div className="tkt-mid">
                   <div className="tkt-subj">{t.subject}</div>
                   <div className="tkt-prev">{last.from === "admin" ? "You: " : ""}{last.body}</div>
                   <div className="tkt-foot">
-                    <span className="tkt-prio" style={{ color: prioColor[t.priority], borderColor: prioColor[t.priority] }}>{t.priority}</span>
+                    <span className="tkt-prio" style={{ color: prioColor[t.priority], borderColor: prioColor[t.priority] }}>{labelize(t.priority)}</span>
                     <span className="tkt-id">#{t.id}</span>
                     <span className="tkt-time">{t.updated}</span>
                   </div>
@@ -165,7 +187,7 @@ function DashTickets() {
         {active ? (
           <>
             <div className="tkt-thread-head">
-              <div className="tkt-av" style={{ background: `linear-gradient(150deg, oklch(0.62 0.19 ${active.hue}), oklch(0.45 0.15 ${active.hue}))` }}>{active.user[0].toUpperCase()}</div>
+              <TicketAvatar className="tkt-av" name={active.user} avatar={active.avatar || active.userAvatar} hue={active.hue} />
               <div>
                 <div className="tkt-thread-title">{active.subject}</div>
                 <div className="tkt-thread-meta">{active.handle} · {active.product} · #{active.id}</div>
@@ -178,38 +200,57 @@ function DashTickets() {
                     onClick={() => setStatus(active.id, s)}
                     disabled={busy === `status:${active.id}`}
                   >
-                    {s}
+                    {labelize(s)}
                   </button>
                 ))}
               </div>
             </div>
             <div className="tkt-thread">
-              {active.thread.map((m, i) => (
+              {(active.thread || []).map((m, i) => (
                 <div key={i} className={`tkt-msg ${m.from}`}>
-                  <div className="tkt-msg-av" style={{ background: m.from === "admin" ? "linear-gradient(150deg, var(--accent-hi), var(--accent-dim))" : `linear-gradient(150deg, oklch(0.62 0.19 ${active.hue}), oklch(0.45 0.15 ${active.hue}))` }}>
-                    {m.from === "admin" ? "A" : active.user[0].toUpperCase()}
-                  </div>
+                  <TicketAvatar
+                    className="tkt-msg-av"
+                    name={m.from === "admin" ? (m.authorName || adminProfile.name || "Support") : active.user}
+                    avatar={m.from === "admin" ? (m.avatar || adminProfile.avatar) : (active.avatar || active.userAvatar)}
+                    hue={m.from === "admin" ? null : active.hue}
+                    admin={m.from === "admin"}
+                  />
                   <div>
+                    <div className="tkt-msg-name">{m.from === "admin" ? (m.authorName || adminProfile.name || "Support") : active.user}</div>
                     <div className="tkt-bubble">{m.body}</div>
                     <div className="tkt-msg-t">{m.t}</div>
                   </div>
                 </div>
               ))}
             </div>
+            {active.status === "closed" && <div className="tkt-closed-note"><Icon name="check" size={13} /> This ticket is closed. Replies are locked.</div>}
             <div className="tkt-compose">
               <textarea
-                placeholder="Type your reply…"
+                placeholder={active.status === "closed" ? "Closed tickets cannot receive replies." : "Type your reply..."}
                 value={reply}
                 onChange={(e) => setReply(e.target.value)}
+                disabled={active.status === "closed"}
                 onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(); }}
               />
-              <button className="tkt-send" onClick={send} disabled={busy === `reply:${activeId}` || !reply.trim()} title="Send (Ctrl/Command+Enter)"><Icon name="arrow" size={18} /></button>
+              <button className="tkt-send" onClick={send} disabled={active.status === "closed" || busy === `reply:${activeId}` || !reply.trim()} title="Send (Ctrl/Command+Enter)"><Icon name="arrow" size={18} /></button>
             </div>
           </>
         ) : (
           <div className="tkt-empty">Select a ticket to view the conversation.</div>
         )}
       </div>
+    </div>
+  );
+}
+
+function TicketAvatar({ className, name, avatar, hue = 285, admin = false }) {
+  const initial = (String(name || "S")[0] || "S").toUpperCase();
+  const background = admin
+    ? "linear-gradient(150deg, var(--accent-hi), var(--accent-dim))"
+    : `linear-gradient(150deg, oklch(0.62 0.19 ${hue || 285}), oklch(0.45 0.15 ${hue || 285}))`;
+  return (
+    <div className={className} style={{ background }}>
+      {avatar ? <img src={avatar} alt={name || "User"} referrerPolicy="no-referrer" /> : initial}
     </div>
   );
 }

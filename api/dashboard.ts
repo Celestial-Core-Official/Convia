@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   adminDb,
+  canManageAdmins,
+  canManageContent,
   getBearerToken,
   loadStore,
   readBody,
@@ -8,6 +10,7 @@ import {
   saveProducts,
   saveSettings,
   sendJson,
+  writeDashboardEvent,
 } from "./_lib/store";
 import { createTicket, replyToTicket, setTicketStatus } from "./_lib/tickets";
 
@@ -90,24 +93,49 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const auth = await requireAdmin(req);
     if (!auth.ok) return sendJson(res, auth.status, { error: auth.message });
 
-    if (body.action === "save-settings") {
+    if (body.action === "save-settings" || body.action === "save-appearance") {
+      if (!canManageContent(auth.role)) return sendJson(res, 403, { error: "Owner or Admin role required" });
       const result = await saveSettings(body.settings || {}, body.appearance || {});
       if (result.error) throw result.error;
+      await writeDashboardEvent(
+        auth.user,
+        body.action,
+        body.action === "save-appearance" ? "Updated site appearance" : "Updated site settings",
+        body.action === "save-appearance" ? 198 : 150,
+      );
       return sendJson(res, 200, { ok: true, store: await loadStore(token) });
     }
 
     if (body.action === "save-products") {
+      if (!canManageContent(auth.role)) return sendJson(res, 403, { error: "Owner or Admin role required" });
       await saveProducts(body.products || []);
+      await writeDashboardEvent(auth.user, "save-products", "Updated product catalog", 185);
       return sendJson(res, 200, { ok: true, store: await loadStore(token) });
     }
 
     if (body.action === "save-admins") {
+      if (!canManageAdmins(auth.role)) return sendJson(res, 403, { error: "Owner role required" });
       await saveAdmins(body.admins || [], auth.user.id);
+      await writeDashboardEvent(auth.user, "save-admins", "Updated admin whitelist", 285);
       return sendJson(res, 200, { ok: true, store: await loadStore(token) });
+    }
+
+    if (body.action === "upload-product-image") {
+      if (!canManageContent(auth.role)) return sendJson(res, 403, { error: "Owner or Admin role required" });
+      const uploaded = await uploadProductImage(body);
+      await writeDashboardEvent(auth.user, "upload-product-image", "Uploaded a product image", 210);
+      return sendJson(res, 200, { ok: true, ...uploaded });
     }
 
     if (body.action === "set-ticket-status") {
       const result = await setTicketStatus(token, body);
+      if (result.status !== 200) return sendJson(res, result.status, result.body);
+      await writeDashboardEvent(auth.user, "set-ticket-status", `Set ticket #${body.ticketId || body.id} to ${body.status}`, 42);
+      return sendJson(res, 200, { ok: true, store: await loadStore(token) });
+    }
+
+    if (body.action === "reply-ticket-admin") {
+      const result = await replyToTicket(token, { ...body, as: "admin" });
       if (result.status !== 200) return sendJson(res, result.status, result.body);
       return sendJson(res, 200, { ...result.body, store: await loadStore(token) });
     }
@@ -116,6 +144,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (error: any) {
     return sendJson(res, 500, { error: error.message || "Dashboard action failed" });
   }
+}
+
+async function uploadProductImage(body: any) {
+  const fileName = String(body.fileName || "product.png").replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 120) || "product.png";
+  const contentType = String(body.contentType || "image/png").slice(0, 80);
+  const raw = String(body.base64 || "").replace(/^data:[^;]+;base64,/, "");
+  if (!raw) throw new Error("Missing image data");
+  const bytes = Buffer.from(raw, "base64");
+  const maxBytes = 3 * 1024 * 1024;
+  if (bytes.byteLength > maxBytes) throw new Error("Image must be 3MB or smaller");
+  const ext = (fileName.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+  const path = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await adminDb.storage.from("product-images").upload(path, bytes, {
+    cacheControl: "3600",
+    contentType,
+    upsert: false,
+  });
+  if (error) throw error;
+  const { data } = adminDb.storage.from("product-images").getPublicUrl(path);
+  return { url: data.publicUrl };
 }
 
 async function saveAdmins(admins: any[], currentUserId: string) {

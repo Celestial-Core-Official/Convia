@@ -84,10 +84,10 @@ export const emptyStore = (): any => ({
   PAYMENTS: [],
   FAQ: [],
   SETTINGS: {
-    general: { storeName: "CheapKeyz", tagline: "", supportEmail: "", currency: "USD ($)" },
+    general: { storeName: "CheapKeyz", tagline: "", supportEmail: "" },
     store: { maintenance: false, showStock: false, showStatus: true },
     payments: normalizePaymentSettings(),
-    discord: { invite: "", clientId: "", gateDashboard: true },
+    discord: { invite: "" },
   },
   APPEARANCE: {},
   ACCOUNT: {
@@ -114,7 +114,7 @@ export const readBody = (req: VercelRequest) => {
 };
 
 type AdminCheck =
-  | { ok: true; user: any }
+  | { ok: true; user: any; role: string | null }
   | { ok: false; status: number; message: string };
 
 export const getBearerToken = (req: VercelRequest) => {
@@ -128,7 +128,7 @@ export async function requireAdmin(req: VercelRequest): Promise<AdminCheck> {
   if (!token) return { ok: false, status: 401, message: "Missing auth token" };
   const admin = await getAdminFromToken(token);
   if (!admin.ok) return admin;
-  return { ok: true, user: admin.user };
+  return { ok: true, user: admin.user, role: admin.role };
 }
 
 export type SessionContext = {
@@ -160,7 +160,38 @@ export async function getAdminFromToken(token: string): Promise<AdminCheck> {
   const ctx = await getSessionContext(token);
   if (!ctx.user) return { ok: false, status: 401, message: "Invalid auth token" };
   if (!ctx.isAdmin) return { ok: false, status: 403, message: "Not an admin" };
-  return { ok: true, user: ctx.user };
+  return { ok: true, user: ctx.user, role: ctx.role };
+}
+
+export function canManageContent(role?: string | null) {
+  return role === "Owner" || role === "Admin";
+}
+
+export function canManageAdmins(role?: string | null) {
+  return role === "Owner";
+}
+
+export function canPerformAdminAction(role: string | null | undefined, action: string) {
+  if (action === "save-admins") return canManageAdmins(role);
+  if (["save-settings", "save-appearance", "save-products", "upload-product-image"].includes(action)) {
+    return canManageContent(role);
+  }
+  if (action === "set-ticket-status") return role === "Owner" || role === "Admin" || role === "Support";
+  return false;
+}
+
+export function displayNameForUser(user: any) {
+  return authDisplayName(user);
+}
+
+export async function writeDashboardEvent(user: any, eventType: string, body: string, hue?: number) {
+  const { error } = await adminDb.from("dashboard_events").insert({
+    actor_name: displayNameForUser(user),
+    event_type: eventType,
+    body,
+    hue: hue ?? stableHue(user?.id || displayNameForUser(user)),
+  });
+  if (error) console.warn("Failed to write dashboard event", error.message || error);
 }
 
 export const formatDate = (value?: string | null) => {
@@ -201,6 +232,8 @@ const stableHue = (seed: string) => {
   return h;
 };
 
+const cleanUrl = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
 export const normalizeProduct = (row: any) => {
   const keys = (row.product_variations || [])
     .filter((v: any) => v.is_active !== false)
@@ -212,7 +245,11 @@ export const normalizeProduct = (row: any) => {
       compareAt: v.compare_at == null ? null : Number(v.compare_at),
       stock: v.stock,
       best: v.is_best,
+      badge: v.metadata?.badge || "",
+      checkoutUrl: cleanUrl(v.metadata?.checkoutUrl),
+      metadata: v.metadata || {},
     }));
+  const metadata = row.metadata || {};
   return {
     id: row.id,
     name: row.name,
@@ -228,8 +265,9 @@ export const normalizeProduct = (row: any) => {
     about: row.about || "",
     features: row.features || [],
     imageUrl: row.image_url,
-    checkoutUrl: typeof row.metadata?.checkoutUrl === "string" ? row.metadata.checkoutUrl.trim() : "",
-    metadata: row.metadata || {},
+    checkoutUrl: cleanUrl(metadata.checkoutUrl),
+    statusLink: cleanUrl(metadata.statusLink),
+    metadata,
     featured: row.is_featured,
     visible: row.is_active,
     keys,
@@ -301,6 +339,46 @@ export async function loadStore(token?: string) {
   return store;
 }
 
+async function profilesForTicketMessages(tickets: any[]) {
+  const ids = Array.from(new Set(
+    tickets
+      .flatMap((ticket: any) => ticket.ticket_messages || [])
+      .map((message: any) => message.author_id)
+      .filter(Boolean)
+  ));
+  if (!ids.length) return new Map<string, any>();
+
+  const { data, error } = await adminDb
+    .from("profiles")
+    .select("id, display_name, discord_handle, email, hue, avatar_url")
+    .in("id", ids);
+  if (error) throw error;
+  return new Map((data || []).map((profile: any) => [profile.id, profile]));
+}
+
+function ticketThread(messages: any[], profiles: Map<string, any>, fallbackProfile: any = {}) {
+  return (messages || [])
+    .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    .map((m: any) => {
+      const profile = profiles.get(m.author_id) || (m.author_type === "user" ? fallbackProfile : {});
+      const name = profile.display_name || profile.discord_handle || profile.email || (m.author_type === "admin" ? "Admin" : "Customer");
+      return {
+        from: m.author_type,
+        t: relative(m.created_at),
+        body: m.body,
+        author: {
+          id: m.author_id || null,
+          type: m.author_type,
+          name,
+          handle: profile.discord_handle || profile.email || "",
+          avatar_url: profile.avatar_url || null,
+          hue: profile.hue || stableHue(name),
+        },
+        avatar_url: profile.avatar_url || null,
+      };
+    });
+}
+
 async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
   // Account data is always scoped to the requesting user — including their own
   // tickets only. Never expose other customers' tickets to a normal account.
@@ -315,6 +393,7 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
   const licenses = licensesRes.data || [];
   const orders = ordersRes.data || [];
   const myTickets = myTicketsRes.data || [];
+  const myMessageProfiles = await profilesForTicketMessages(myTickets);
   const displayName = profile?.display_name || authDisplayName(user);
   const handle = profile?.discord_handle || profile?.email || authHandle(user);
   const joinedAt = profile?.created_at || user.created_at;
@@ -328,6 +407,7 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
       days: joinedAt ? Math.max(0, Math.round((Date.now() - new Date(joinedAt).getTime()) / 86400000)) : 0,
       hue: profile?.hue || stableHue(displayName),
       avatar: profile?.avatar_url || user.user_metadata?.avatar_url || null,
+      avatar_url: profile?.avatar_url || user.user_metadata?.avatar_url || null,
     },
     stats: {
       activeKeys: licenses.filter((l: any) => l.status === "active").length,
@@ -365,7 +445,7 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
         updated: relative(t.updated_at),
         product: t.products?.name || "General support",
         preview: messages[messages.length - 1]?.body || "",
-        thread: messages.map((m: any) => ({ from: m.author_type, t: relative(m.created_at), body: m.body })),
+        thread: ticketThread(messages, myMessageProfiles, profile),
       };
     }),
   };
@@ -377,7 +457,7 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
   const [allTicketsRes, adminsRes] = await Promise.all([
     adminDb
       .from("tickets")
-      .select("*, products(name), ticket_messages(*), profiles(display_name, discord_handle, email, hue)")
+      .select("*, products(name), ticket_messages(*), profiles(display_name, discord_handle, email, hue, avatar_url)")
       .order("updated_at", { ascending: false }),
     adminDb.from("admin_members").select("*").eq("is_active", true).order("created_at"),
   ]);
@@ -391,7 +471,10 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
     you: a.user_id === user.id,
   }));
 
-  store.TICKETS = (allTicketsRes.data || []).map((t: any) => {
+  const allTickets = allTicketsRes.data || [];
+  const allMessageProfiles = await profilesForTicketMessages(allTickets);
+
+  store.TICKETS = allTickets.map((t: any) => {
     const p = t.profiles || {};
     return {
       id: t.id,
@@ -401,22 +484,24 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
       status: t.status,
       priority: t.priority,
       hue: p.hue || 285,
+      avatar: p.avatar_url || null,
+      avatar_url: p.avatar_url || null,
       updated: relative(t.updated_at),
       product: t.products?.name || "-",
-      thread: (t.ticket_messages || [])
-        .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-        .map((m: any) => ({ from: m.author_type, t: relative(m.created_at), body: m.body })),
+      thread: ticketThread(t.ticket_messages || [], allMessageProfiles, p),
     };
   });
 }
 
 export async function saveSettings(settings: any, appearance?: any) {
   const { redirectUrl: _legacyRedirectUrl, ...storeSettings } = settings.store || {};
+  const { clientId: _clientId, gateDashboard: _gateDashboard, ...discordSettings } = settings.discord || {};
+  const { currency: _legacyCurrency, ...generalSettings } = settings.general || {};
   return adminDb.from("site_settings").upsert({
     id: true,
-    general: settings.general || {},
+    general: generalSettings,
     store: storeSettings,
-    discord: settings.discord || {},
+    discord: discordSettings,
     payments: serializePaymentSettings(settings.payments),
     appearance: appearance || {},
   });
@@ -425,8 +510,15 @@ export async function saveSettings(settings: any, appearance?: any) {
 export async function saveProducts(products: any[]) {
   for (const [sortOrder, p] of products.entries()) {
     const categoryId = p.category || "Uncategorized";
-    await adminDb.from("categories").upsert({ id: categoryId, label: categoryId, is_active: true });
-    await adminDb.from("products").upsert({
+    const categoryResult = await adminDb.from("categories").upsert({ id: categoryId, label: categoryId, is_active: true });
+    if (categoryResult.error) throw categoryResult.error;
+
+    const productMetadata = {
+      ...(p.metadata || {}),
+      checkoutUrl: cleanUrl(p.checkoutUrl ?? p.metadata?.checkoutUrl),
+      statusLink: cleanUrl(p.statusLink ?? p.metadata?.statusLink),
+    };
+    const productResult = await adminDb.from("products").upsert({
       id: p.id,
       name: p.name,
       tier: p.tier,
@@ -444,20 +536,43 @@ export async function saveProducts(products: any[]) {
       is_featured: Boolean(p.featured),
       is_active: p.visible !== false,
       sort_order: sortOrder,
-      metadata: { ...(p.metadata || {}), checkoutUrl: typeof p.checkoutUrl === "string" ? p.checkoutUrl.trim() : "" },
+      metadata: productMetadata,
     });
+    if (productResult.error) throw productResult.error;
+
+    const activeVariationIds: string[] = [];
     for (const [variantOrder, k] of (p.keys || []).entries()) {
-      await adminDb.from("product_variations").upsert({
+      const stock = typeof k.stock === "number" && Number.isFinite(k.stock) ? k.stock : null;
+      const variationResult = await adminDb.from("product_variations").upsert({
         id: k.id || undefined,
         product_id: p.id,
         label: k.label,
         price: k.price || 0,
         compare_at: k.compareAt ?? null,
-        stock: k.stock ?? null,
+        stock,
         is_best: Boolean(k.best),
-        is_active: true,
+        is_active: k.visible !== false && k.is_active !== false,
         sort_order: variantOrder,
-      });
+        metadata: {
+          ...(k.metadata || {}),
+          badge: k.badge ?? k.metadata?.badge ?? "",
+          checkoutUrl: cleanUrl(k.checkoutUrl ?? k.metadata?.checkoutUrl),
+        },
+      }).select("id").single();
+      if (variationResult.error) throw variationResult.error;
+      if (variationResult.data?.id && k.visible !== false && k.is_active !== false) {
+        activeVariationIds.push(variationResult.data.id);
+      }
+    }
+
+    const existingRes = await adminDb.from("product_variations").select("id").eq("product_id", p.id);
+    if (existingRes.error) throw existingRes.error;
+    const staleIds = (existingRes.data || [])
+      .map((row: any) => row.id)
+      .filter((id: string) => !activeVariationIds.includes(id));
+    if (staleIds.length) {
+      const inactiveRes = await adminDb.from("product_variations").update({ is_active: false }).in("id", staleIds);
+      if (inactiveRes.error) throw inactiveRes.error;
     }
   }
 }

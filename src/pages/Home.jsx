@@ -3,10 +3,16 @@ import React from 'react';
 /* CheapKeyz - Home page */
 function Home({ go, openProduct }) {
   const { PRODUCTS, PAYMENTS, FAQ } = window.CK;
-  const featured = PRODUCTS.filter((p) =>
+  const siteText = window.CK?.APPEARANCE?.siteText || {};
+  const products = (PRODUCTS || []).filter((p) => p.visible !== false);
+  const featured = products.filter((p) =>
     ["velocity", "cipher", "halo", "aurora", "nebula", "zenith", "vortex", "quantum"].includes(p.id)
   );
-  const flagship = PRODUCTS[0];
+  const flagship = products[0];
+  const heroTitle = siteText.heroTitle || "Premium Roblox keys, delivered instantly.";
+  const heroSubtitle = siteText.heroSubtitle || storeTagline("Top-tier executors and key systems with live status on every product.");
+  const announcement = (siteText.announcement || "").trim();
+  const faqItems = Array.isArray(FAQ) ? FAQ : [];
   const [openFaq, setOpenFaq] = React.useState(0);
 
   const stats = [
@@ -50,22 +56,16 @@ function Home({ go, openProduct }) {
           {/* ---- Left copy ---- */}
           <div className="fade-up">
             <div className="row gap-sm ck-home-badges" style={{ marginBottom: 24 }}>
-              <span className="badge badge-accent"><Sparkle size={11} color="var(--accent-hi)" /> Trusted by 42,000+ players</span>
+              {announcement && <span className="badge badge-accent"><Sparkle size={11} color="var(--accent-hi)" /> {announcement}</span>}
               <span className="status ok" style={{ fontSize: 12.5 }}><span className="dot" /> All systems operational</span>
             </div>
 
-            <h1 className="display" style={{ fontSize: "clamp(48px, 5.8vw, 76px)" }}>
-              Premium Roblox keys.<br />
-              <span style={{ color: "var(--text-3)" }}>Delivered in </span>
-              <span style={{
-                color: "var(--accent-hi)",
-                textShadow: "0 0 52px var(--accent-glow)",
-              }}>seconds.</span>
+            <h1 className="display" style={{ fontSize: "calc(var(--ck-heading-size) * 1.45)" }}>
+              {heroTitle}
             </h1>
 
             <p className="muted" style={{ fontSize: 17, lineHeight: 1.65, marginTop: 22, maxWidth: 510 }}>
-              The cleanest marketplace for undetected executors, key systems and script hubs.
-              Buy a key, get it instantly, and start running scripts in under a minute.
+              {heroSubtitle}
             </p>
 
             <div className="row ck-home-actions" style={{ gap: 12, marginTop: 32 }}>
@@ -102,14 +102,16 @@ function Home({ go, openProduct }) {
         </div>
 
         {/* Payments strip */}
-        <div className="container" style={{ marginTop: 64 }}>
-          <Reveal className="row" style={{ gap: 22, justifyContent: "center", flexWrap: "wrap", display: "flex" }}>
-            <span className="eyebrow" style={{ whiteSpace: "nowrap" }}>30+ payment methods</span>
-            {PAYMENTS.map((m) =>
-              <span key={m} className="mono" style={{ fontSize: 13, color: "var(--text-3)" }}>{m}</span>
-            )}
-          </Reveal>
-        </div>
+        {Boolean((PAYMENTS || []).length) && (
+          <div className="container" style={{ marginTop: 64 }}>
+            <Reveal className="row" style={{ gap: 22, justifyContent: "center", flexWrap: "wrap", display: "flex" }}>
+              <span className="eyebrow" style={{ whiteSpace: "nowrap" }}>Payment methods</span>
+              {(PAYMENTS || []).map((m) =>
+                <span key={m} className="mono" style={{ fontSize: 13, color: "var(--text-3)" }}>{m}</span>
+              )}
+            </Reveal>
+          </div>
+        )}
       </section>
 
       {/* ============ TRUST ROW ============ */}
@@ -141,7 +143,7 @@ function Home({ go, openProduct }) {
         <Reveal className="row between ck-section-head" style={{ marginBottom: 32, alignItems: "flex-end", display: "flex" }}>
           <div>
             <div className="eyebrow" style={{ marginBottom: 10 }}>The catalog</div>
-            <h2 className="display" style={{ fontSize: 36 }}>Most wanted keys</h2>
+            <h2 className="display" style={{ fontSize: "calc(var(--ck-heading-size) * 0.9)" }}>Most wanted keys</h2>
           </div>
           <button className="btn btn-ghost" onClick={() => go("shop")}>
             View all products <Icon name="arrow" size={16} />
@@ -149,7 +151,7 @@ function Home({ go, openProduct }) {
         </Reveal>
 
         <div className="ck-home-products-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
-          {(featured.length ? featured : PRODUCTS).map((p, i) => (
+          {(featured.length ? featured : products).map((p, i) => (
             <Reveal key={p.id} y={32} delay={(i % 4) * 75} style={{ height: "100%" }}>
               <ProductCard p={p} index={i} onOpen={openProduct} />
             </Reveal>
@@ -170,7 +172,7 @@ function Home({ go, openProduct }) {
           <div style={{ position: "relative" }}>
             <Reveal>
               <div className="eyebrow" style={{ marginBottom: 10 }}>How it works</div>
-              <h2 className="display" style={{ fontSize: 34, marginBottom: 40 }}>Three steps to running.</h2>
+              <h2 className="display" style={{ fontSize: "calc(var(--ck-heading-size) * 0.85)", marginBottom: 40 }}>Three steps to running.</h2>
             </Reveal>
             <div className="ck-home-steps-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 32 }}>
               {[
@@ -190,50 +192,52 @@ function Home({ go, openProduct }) {
       </section>
 
       {/* ============ FAQ ============ */}
-      <section className="container section" style={{ paddingTop: 0, paddingBottom: 100 }}>
-        <div className="ck-home-faq-grid" style={{ display: "grid", gridTemplateColumns: "0.8fr 1.2fr", gap: 52 }}>
-          <Reveal>
-            <div className="eyebrow" style={{ marginBottom: 10 }}>FAQ</div>
-            <h2 className="display" style={{ fontSize: 34 }}>Questions, answered.</h2>
-            <p className="muted" style={{ fontSize: 14.5, marginTop: 16, lineHeight: 1.65, maxWidth: 280 }}>
-              Still unsure? Our Discord is staffed around the clock and someone will reply in minutes.
-            </p>
-            <a
-              href="https://discord.gg/cheapkeyz"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-ghost"
-              style={{ marginTop: 22, textDecoration: "none" }}
-            >
-              <Icon name="headset" size={16} /> Join the Discord
-            </a>
-          </Reveal>
+      {faqItems.length > 0 && (
+        <section className="container section" style={{ paddingTop: 0, paddingBottom: 100 }}>
+          <div className="ck-home-faq-grid" style={{ display: "grid", gridTemplateColumns: "0.8fr 1.2fr", gap: 52 }}>
+            <Reveal>
+              <div className="eyebrow" style={{ marginBottom: 10 }}>FAQ</div>
+              <h2 className="display" style={{ fontSize: "calc(var(--ck-heading-size) * 0.85)" }}>Questions, answered.</h2>
+              <p className="muted" style={{ fontSize: 14.5, marginTop: 16, lineHeight: 1.65, maxWidth: 280 }}>
+                Still unsure? Our Discord is staffed around the clock and someone will reply in minutes.
+              </p>
+              <a
+                href="https://discord.gg/cheapkeyz"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-ghost"
+                style={{ marginTop: 22, textDecoration: "none" }}
+              >
+                <Icon name="headset" size={16} /> Join the Discord
+              </a>
+            </Reveal>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {FAQ.map((f, i) => (
-              <Reveal key={i} y={18} delay={i * 55}>
-                <div
-                  className="card"
-                  style={{
-                    padding: "0 20px", cursor: "pointer",
-                    borderColor: openFaq === i ? "var(--border)" : "var(--border-soft)",
-                    transition: "border-color 0.18s var(--ease)",
-                  }}
-                  onClick={() => setOpenFaq(openFaq === i ? -1 : i)}
-                >
-                  <div className="row between" style={{ padding: "18px 0" }}>
-                    <span style={{ fontWeight: 560, fontSize: 15 }}>{f.q}</span>
-                    <Icon name={openFaq === i ? "minus" : "plus"} size={17} stroke={1.8} style={{ color: "var(--text-3)", flexShrink: 0, marginLeft: 12 }} />
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {faqItems.map((f, i) => (
+                <Reveal key={i} y={18} delay={i * 55}>
+                  <div
+                    className="card"
+                    style={{
+                      padding: "0 20px", cursor: "pointer",
+                      borderColor: openFaq === i ? "var(--border)" : "var(--border-soft)",
+                      transition: "border-color 0.18s var(--ease)",
+                    }}
+                    onClick={() => setOpenFaq(openFaq === i ? -1 : i)}
+                  >
+                    <div className="row between" style={{ padding: "18px 0" }}>
+                      <span style={{ fontWeight: 560, fontSize: 15 }}>{f.q}</span>
+                      <Icon name={openFaq === i ? "minus" : "plus"} size={17} stroke={1.8} style={{ color: "var(--text-3)", flexShrink: 0, marginLeft: 12 }} />
+                    </div>
+                    {openFaq === i && (
+                      <p className="muted fade-in" style={{ fontSize: 14, lineHeight: 1.65, paddingBottom: 18, marginTop: -4 }}>{f.a}</p>
+                    )}
                   </div>
-                  {openFaq === i && (
-                    <p className="muted fade-in" style={{ fontSize: 14, lineHeight: 1.65, paddingBottom: 18, marginTop: -4 }}>{f.a}</p>
-                  )}
-                </div>
-              </Reveal>
-            ))}
+                </Reveal>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
     </div>
   );
@@ -241,7 +245,7 @@ function Home({ go, openProduct }) {
 
 /* Hero right panel - faux "key delivered" terminal */
 function HeroPanel({ openProduct }) {
-  const { PRODUCTS } = window.CK;
+  const PRODUCTS = (window.CK?.PRODUCTS || []).filter((p) => p.visible !== false);
   const [copied, setCopied] = React.useState(false);
   const key = "CKZ-V8X2-7QF4-MNP9-2K1A";
 

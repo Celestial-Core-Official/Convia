@@ -63,7 +63,13 @@
   --mono: "Geist Mono", ui-monospace, "SF Mono", monospace;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
 
 html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 
@@ -81,11 +87,9 @@ body {
 
 ::selection { background: var(--accent-soft); color: var(--text); }
 
-/* ---- scrollbar ---- */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 999px; border: 3px solid var(--bg); }
-::-webkit-scrollbar-thumb:hover { background: oklch(0.30 0.01 274); }
+/* ---- scrollbars: hidden visually, scrolling preserved ---- */
+#scrollroot { scrollbar-gutter: auto !important; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
@@ -199,6 +203,37 @@ input, select { font-family: inherit; }
 .status.ok { color: var(--ok); }      .status.ok .dot   { background: var(--ok); }    .status.ok .dot::after   { background: var(--ok); animation: pulse 2.2s var(--ease) infinite; }
 .status.warn { color: var(--warn); }  .status.warn .dot { background: var(--warn); }  .status.warn .dot::after { background: var(--warn); }
 .status.down { color: var(--down); }  .status.down .dot { background: var(--down); }
+
+.ck-currency {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.ck-currency-symbol {
+  min-width: 16px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--accent-hi);
+}
+.ck-currency select {
+  border: 0;
+  outline: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.ck-currency select option { color: #111318; }
 @keyframes pulse { 0%{transform:scale(0.8);opacity:0.4} 70%{transform:scale(2.2);opacity:0} 100%{opacity:0} }
 
 .spec-pill {
@@ -237,12 +272,12 @@ input, select { font-family: inherit; }
   background-size: 54px 54px;
 }
 
-/* ambient glow orb — pinned to the viewport so it never scrolls away or gets
-   clipped by a section. Sits behind page content (z-index:-1). */
+/* Local decorative bloom. The falloff is baked into the gradient so clipped
+   section/card edges never expose a hard filter boundary. */
 .glow-violet {
-  position: fixed; z-index: -1; border-radius: 50%;
-  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
-  filter: blur(22px); pointer-events: none;
+  position: absolute; z-index: 0; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--accent-glow) 0%, oklch(0.645 0.195 285 / 0.12) 44%, transparent 78%);
+  filter: none; pointer-events: none;
 }
 
 /* divider */

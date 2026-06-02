@@ -7,13 +7,8 @@ import {
   updateState,
 } from "../lib/status-model.js";
 
-/* CheapKeyz - Status Page
- *
- * Live Roblox + exploit status, sourced ONLY from WhatExploitsAreOnline (WEAO)
- * via our server-side proxy at /api/status. No product-related status here.
- *   - Big "current Roblox version" section (Windows / Mac / Android / iOS)
- *   - Exploit statuses (Working / Updating / Detected) with links
- * Docs: https://docs.weao.xyz/
+/* CheapKeyz - WEAO live status page.
+ * Status data is sourced from WhatExploitsAreOnline through /api/status.
  */
 
 const DETECTION_META = {
@@ -26,70 +21,61 @@ const UPDATE_META = {
   not_updated: { cls: "warn", label: "Not updated" },
 };
 
-/* exploit → traffic-light status */
-function platformLabel(e) {
-  const t = (e.extype || e.type || "").toLowerCase();
-  const kind = t.includes("external") ? "External" : t.includes("executor") ? "Executor" : "Tool";
-  return `${e.platform || "Windows"} ${kind}`;
+function platformLabel(exploit) {
+  const type = String(exploit?.extype || exploit?.type || "").toLowerCase();
+  const kind = type.includes("external") ? "External" : type.includes("executor") ? "Executor" : "Tool";
+  return `${exploit?.platform || "Windows"} ${kind}`;
 }
 
-function shortHash(v) {
-  if (!v) return "—";
-  const s = String(v).replace(/^version-/, "");
-  return s.length > 14 ? `${s.slice(0, 14)}…` : s;
+function shortHash(value) {
+  if (!value) return "-";
+  const cleaned = String(value).replace(/^version-/, "");
+  return cleaned.length > 14 ? `${cleaned.slice(0, 14)}...` : cleaned;
 }
 
-function timeAgo(iso) {
-  if (!iso) return "";
-  const ms = Date.now() - new Date(iso).getTime();
-  const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `${s}s ago`;
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m}m ago`;
-  return `${Math.round(m / 60)}h ago`;
+function timeAgo(date) {
+  if (!date) return "";
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(date).getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  return `${Math.round(minutes / 60)}h ago`;
 }
 
-/* ---- big current-Roblox-version panel ---- */
 function VersionPanel({ versions }) {
-  const cur = versions?.current || {};
+  const current = versions?.current || {};
   const future = versions?.future || {};
   const past = versions?.past || {};
-  const headlineSemver = cur.WindowsResponse?.version || cur.Windows ? (cur.WindowsResponse?.version || shortHash(cur.Windows)) : "—";
-
+  const headline = current.WindowsResponse?.version || shortHash(current.Windows);
   const rows = [
-    { key: "Windows", icon: "grid",   hash: cur.Windows,  date: cur.WindowsDate,  next: future.Windows, prev: past.Windows },
-    { key: "Mac",     icon: "layers", hash: cur.Mac,      date: cur.MacDate,      next: future.Mac,     prev: past.Mac },
-    { key: "Android", icon: "bolt",   hash: cur.Android,  date: cur.AndroidDate },
-    { key: "iOS",     icon: "sparkle",hash: cur.iOS,      date: cur.iOSDate },
+    { key: "Windows", icon: "grid", hash: current.Windows, date: current.WindowsDate, next: future.Windows, prev: past.Windows },
+    { key: "Mac", icon: "layers", hash: current.Mac, date: current.MacDate, next: future.Mac, prev: past.Mac },
+    { key: "Android", icon: "bolt", hash: current.Android, date: current.AndroidDate },
+    { key: "iOS", icon: "sparkle", hash: current.iOS, date: current.iOSDate },
   ];
 
   return (
-    <div className="card surface-grad" style={{ padding: 0, overflow: "hidden", boxShadow: "var(--sh-lg)", borderColor: "var(--border)" }}>
-      <div style={{ padding: "26px 28px", borderBottom: "1px solid var(--border-soft)" }}>
+    <div className="card st-version">
+      <div className="st-version-head">
         <div className="row gap-sm" style={{ marginBottom: 10 }}>
           <span className="eyebrow">Current Roblox version</span>
           <span className="status ok" style={{ fontSize: 12 }}><span className="dot" /> Live</span>
         </div>
-        <div className="mono" style={{ fontSize: "clamp(26px, 4vw, 40px)", fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.05 }}>
-          {headlineSemver}
-        </div>
-        <div className="mono faint" style={{ fontSize: 12, marginTop: 8, wordBreak: "break-all" }}>
-          {cur.Windows || "unknown"} {cur.WindowsDate ? `· ${cur.WindowsDate}` : ""}
-        </div>
+        <div className="mono st-version-main">{headline || "-"}</div>
+        <div className="mono faint st-version-hash">{current.Windows || "unknown"}{current.WindowsDate ? ` | ${current.WindowsDate}` : ""}</div>
       </div>
 
-      <div className="st-version-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0 }}>
-        {rows.map((r, i) => (
-          <div className="st-version-row" key={r.key} style={{ padding: "16px 20px", borderBottom: i < 2 ? "1px solid var(--border-soft)" : "none", borderRight: i % 2 === 0 ? "1px solid var(--border-soft)" : "none" }}>
+      <div className="st-version-grid">
+        {rows.map((row, index) => (
+          <div key={row.key} className="st-version-cell">
             <div className="row gap-sm" style={{ marginBottom: 8 }}>
-              <span style={{ width: 28, height: 28, borderRadius: 8, display: "grid", placeItems: "center", background: "var(--surface-2)", border: "1px solid var(--border-soft)", color: "var(--accent-hi)" }}>
-                <Icon name={r.icon} size={15} />
-              </span>
-              <span style={{ fontWeight: 600, fontSize: 14 }}>{r.key}</span>
+              <span className="st-platform-icon"><Icon name={row.icon} size={15} /></span>
+              <span style={{ fontWeight: 600, fontSize: 14 }}>{row.key}</span>
             </div>
-            <div className="mono" style={{ fontSize: 12.5, color: "var(--text-2)", wordBreak: "break-all" }}>{shortHash(r.hash)}</div>
-            <div className="faint" style={{ fontSize: 11, marginTop: 4 }}>{r.date || "—"}</div>
-            {r.next && <div className="mono faint" style={{ fontSize: 10.5, marginTop: 6 }}>next · {shortHash(r.next)}</div>}
+            <div className="mono st-platform-hash">{shortHash(row.hash)}</div>
+            <div className="faint" style={{ fontSize: 11, marginTop: 4 }}>{row.date || "-"}</div>
+            {row.next && <div className="mono faint" style={{ fontSize: 10.5, marginTop: 6 }}>next | {shortHash(row.next)}</div>}
+            {row.prev && <div className="mono faint" style={{ fontSize: 10.5, marginTop: 4 }}>prev | {shortHash(row.prev)}</div>}
           </div>
         ))}
       </div>
@@ -97,58 +83,56 @@ function VersionPanel({ versions }) {
   );
 }
 
-/* ---- one exploit card ---- */
-function ExploitCard({ e, index }) {
-  const detection = detectionState(e);
-  const update = updateState(e);
-  const detectionMeta = DETECTION_META[detection];
-  const updateMeta = UPDATE_META[update];
+function ExploitCard({ exploit, index }) {
+  const detection = detectionState(exploit);
+  const update = updateState(exploit);
+  const detectionMeta = DETECTION_META[detection] || DETECTION_META.undetected;
+  const updateMeta = UPDATE_META[update] || UPDATE_META.not_updated;
   const [ref, inView, instant] = useInView({ threshold: 0.2, rootMargin: "0px 0px -4% 0px" });
-  const unc = Number.isFinite(e.uncPercentage) ? e.uncPercentage : null;
-  const sunc = Number.isFinite(e.suncPercentage) ? e.suncPercentage : null;
+  const unc = Number.isFinite(exploit?.uncPercentage) ? exploit.uncPercentage : null;
+  const sunc = Number.isFinite(exploit?.suncPercentage) ? exploit.suncPercentage : null;
 
   return (
-    <div
+    <article
       ref={ref}
-      className="card"
+      className="card st-exploit-card"
       style={{
-        padding: 18, display: "flex", flexDirection: "column", gap: 13,
         opacity: inView ? 1 : 0,
         transform: inView ? "none" : "translateY(16px)",
         transition: instant ? "none" : `opacity 0.5s var(--ease) ${Math.min(index * 40, 360)}ms, transform 0.5s var(--ease) ${Math.min(index * 40, 360)}ms`,
       }}
     >
-      <div className="row between" style={{ alignItems: "flex-start", gap: 10 }}>
+      <div className="row between st-exploit-top">
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 600, fontSize: 15.5, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.title}</div>
-          <div className="mono faint" style={{ fontSize: 11, marginTop: 3 }}>{e.version || "—"} · {platformLabel(e)}</div>
+          <div className="st-exploit-title">{exploit?.title || "Unknown executor"}</div>
+          <div className="mono faint st-exploit-meta">{exploit?.version || "-"} | {platformLabel(exploit)}</div>
         </div>
-        <div className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <span className={`status ${detectionMeta.cls}`} style={{ flexShrink: 0 }}><span className="dot" />{detectionMeta.label}</span>
-          <span className={`status ${updateMeta.cls}`} style={{ flexShrink: 0 }}><span className="dot" />{updateMeta.label}</span>
+        <div className="st-exploit-badges">
+          <StatusBadge status={detectionMeta.cls} label={detectionMeta.label} />
+          <StatusBadge status={updateMeta.cls} label={updateMeta.label} />
         </div>
       </div>
 
-      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-        <span className="spec-pill">{e.free ? "Free" : (e.cost || "Paid")}</span>
+      <div className="st-pill-row">
+        <span className="spec-pill">{exploit?.free ? "Free" : (exploit?.cost || "Paid")}</span>
         {unc != null && <span className="spec-pill"><Icon name="check" size={12} />UNC {unc}%</span>}
         {sunc != null && <span className="spec-pill"><Icon name="shield" size={12} />sUNC {sunc}%</span>}
-        {e.keysystem && <span className="spec-pill"><Icon name="key" size={12} />Key system</span>}
+        {exploit?.keysystem && <span className="spec-pill"><Icon name="key" size={12} />Key system</span>}
       </div>
 
-      <div className="row between" style={{ marginTop: "auto", alignItems: "center" }}>
-        <span className="faint mono" style={{ fontSize: 10.5 }}>{e.updatedDate || ""}</span>
-        <div className="row" style={{ gap: 6 }}>
-          {e.discordlink && <a className="st-icbtn" href={e.discordlink} target="_blank" rel="noopener noreferrer" title="Discord"><Icon name="discord" size={14} /></a>}
-          {e.websitelink && <a className="st-icbtn" href={e.websitelink} target="_blank" rel="noopener noreferrer" title="Website"><Icon name="arrowUR" size={14} /></a>}
-          {!e.free && e.purchaselink && <a className="btn btn-accent btn-sm" href={e.purchaselink} target="_blank" rel="noopener noreferrer"><Icon name="wallet" size={13} /> Get</a>}
+      <div className="row between st-exploit-foot">
+        <span className="faint mono" style={{ fontSize: 10.5 }}>{exploit?.updatedDate || ""}</span>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {exploit?.discordlink && <a className="st-icbtn" href={exploit.discordlink} target="_blank" rel="noopener noreferrer" title="Discord"><Icon name="discord" size={14} /></a>}
+          {exploit?.websitelink && <a className="st-icbtn" href={exploit.websitelink} target="_blank" rel="noopener noreferrer" title="Website"><Icon name="arrowUR" size={14} /></a>}
+          {!exploit?.free && exploit?.purchaselink && <a className="btn btn-accent btn-sm" href={exploit.purchaselink} target="_blank" rel="noopener noreferrer"><Icon name="wallet" size={13} /> Get</a>}
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
-function Status({ go }) {
+function Status() {
   const [data, setData] = React.useState(null);
   const [error, setError] = React.useState(null);
   const [loading, setLoading] = React.useState(true);
@@ -167,8 +151,9 @@ function Status({ go }) {
       setData(json);
       setError(null);
       setLastUpdate(new Date());
-    } catch (e) {
-      setError(e.message || "Could not load status");
+      window.CK_STATUS_EXPLOITS = Array.isArray(json.exploits) ? json.exploits : [];
+    } catch (caught) {
+      setError(caught?.message || "Could not load status");
     } finally {
       setLoading(false);
     }
@@ -176,23 +161,22 @@ function Status({ go }) {
 
   React.useEffect(() => {
     load();
-    const id = setInterval(load, 60000);
-    return () => clearInterval(id);
+    const id = window.setInterval(load, 60000);
+    return () => window.clearInterval(id);
   }, [load]);
 
   const refresh = () => {
     setSpinning(true);
-    load().finally(() => setTimeout(() => setSpinning(false), 650));
+    load().finally(() => window.setTimeout(() => setSpinning(false), 650));
   };
 
-  const exploits = (data?.exploits || []).filter((e) => !e.hidden);
+  const exploits = (data?.exploits || []).filter((exploit) => !exploit?.hidden);
   const counts = countExploitStatuses(exploits);
-
   const visible = exploits
-    .filter((e) => matchesExploitFilters(e, { detection: detectionFilter, update: updateFilter, freeOnly, query }))
+    .filter((exploit) => matchesExploitFilters(exploit, { detection: detectionFilter, update: updateFilter, freeOnly, query }))
     .sort((a, b) => {
-      const d = exploitSortRank(a) - exploitSortRank(b);
-      return d !== 0 ? d : (a.index ?? 999) - (b.index ?? 999);
+      const rank = exploitSortRank(a) - exploitSortRank(b);
+      return rank || (a.index ?? 999) - (b.index ?? 999);
     });
 
   const overall = counts.detected > 0 ? "down" : counts.notUpdated > 0 ? "warn" : "ok";
@@ -207,54 +191,67 @@ function Status({ go }) {
       <style>{`
         @keyframes blink { 0%,49%{opacity:1} 50%,100%{opacity:0} }
         .blink-cursor { animation: blink 1.1s step-end infinite; color: var(--accent-hi); margin-left: 2px; }
-        .seg-btn { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; padding: 7px 14px; border-radius: var(--r-xs); color: var(--text-3); background: transparent; transition: all 0.15s var(--ease); }
-        .seg-btn.on { color: var(--text); background: var(--surface-2); }
-        .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-        .st-hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 48px; align-items: center; }
-        .st-hero-panel { min-width: 0; }
-        .st-refresh-row { display: flex; }
+        .st-hero { position: relative; overflow: hidden; padding: 64px 0 48px; }
+        .st-hero-inner { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(320px, 0.95fr); gap: 48px; align-items: center; }
+        .st-version { padding: 0; overflow: hidden; box-shadow: var(--sh-lg); border-color: var(--border); }
+        .st-version-head { padding: 26px 28px; border-bottom: 1px solid var(--border-soft); }
+        .st-version-main { font-size: clamp(26px, 4vw, 40px); font-weight: 700; letter-spacing: 0; line-height: 1.05; }
+        .st-version-hash { font-size: 12px; margin-top: 8px; word-break: break-all; }
+        .st-version-grid { display: grid; grid-template-columns: 1fr 1fr; }
+        .st-version-cell { padding: 16px 20px; border-bottom: 1px solid var(--border-soft); border-right: 1px solid var(--border-soft); min-width: 0; }
+        .st-version-cell:nth-child(2n) { border-right: 0; }
+        .st-version-cell:nth-last-child(-n+2) { border-bottom: 0; }
+        .st-platform-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--accent-hi); flex-shrink: 0; }
+        .st-platform-hash { font-size: 12.5px; color: var(--text-2); word-break: break-all; }
         .st-tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
-        .st-filter { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-sm); }
+        .st-filter { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-sm); overflow-x: auto; max-width: 100%; }
+        .seg-btn { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; padding: 7px 14px; border-radius: var(--r-xs); color: var(--text-3); background: transparent; white-space: nowrap; transition: all 0.15s var(--ease); }
+        .seg-btn.on { color: var(--text); background: var(--surface-2); }
         .st-free { border: 1px solid var(--border-soft); background: var(--surface); }
         .st-search { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text-3); min-width: 200px; }
-        .st-search input { background: none; border: none; outline: none; color: var(--text); font-size: 13.5px; width: 100%; }
+        .st-search input { background: none; border: none; outline: none; color: var(--text); font-size: 13.5px; width: 100%; min-width: 0; }
+        .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+        .st-exploit-card { padding: 18px; display: flex; flex-direction: column; gap: 13px; min-height: 164px; }
+        .st-exploit-top { align-items: flex-start; gap: 10px; }
+        .st-exploit-title { font-weight: 600; font-size: 15.5px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .st-exploit-meta { font-size: 11px; margin-top: 3px; }
+        .st-exploit-badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+        .st-pill-row { display: flex; gap: 6px; flex-wrap: wrap; }
+        .st-exploit-foot { margin-top: auto; align-items: center; gap: 10px; }
         .st-icbtn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); transition: all 0.15s var(--ease); }
         .st-icbtn:hover { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }
         .skeleton { background: linear-gradient(100deg, var(--surface-2) 30%, var(--surface-3) 50%, var(--surface-2) 70%); background-size: 200% 100%; animation: stShimmer 1.3s var(--ease) infinite; }
         @keyframes stShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-        @media (max-width: 900px) {
-          .st-hero-grid { grid-template-columns: 1fr !important; gap: 30px !important; }
-          .st-hero-panel { width: 100%; max-width: 100%; }
-          .st-tools { justify-content: flex-start; align-items: stretch; width: 100%; }
-          .st-search { width: 100%; min-width: 0; }
-          .st-filter { width: 100%; overflow-x: auto; }
-          .seg-btn { flex: 0 0 auto; }
+        @media (max-width: 980px) {
+          .st-hero-inner { grid-template-columns: 1fr; gap: 28px; }
+          .st-tools { justify-content: flex-start; }
         }
-        @media (max-width: 560px) {
-          .st-refresh-row { flex-wrap: wrap; }
-          .st-version-grid { grid-template-columns: 1fr !important; }
-          .st-version-row { border-right: none !important; border-bottom: 1px solid var(--border-soft) !important; }
-          .st-version-row:last-child { border-bottom: none !important; }
+        @media (max-width: 640px) {
+          .st-hero { padding-top: 42px; }
+          .st-version-grid { grid-template-columns: 1fr; }
+          .st-version-cell { border-right: 0; }
+          .st-version-cell:nth-last-child(2) { border-bottom: 1px solid var(--border-soft); }
+          .st-tools, .st-filter, .st-search { width: 100%; }
+          .st-exploit-top, .st-exploit-foot { align-items: flex-start; flex-direction: column; }
+          .st-exploit-badges { justify-content: flex-start; }
         }
       `}</style>
 
-      {/* ============ HERO ============ */}
-      <section style={{ position: "relative", overflow: "hidden", paddingTop: 64, paddingBottom: 48 }}>
-        <div className="glow-violet" style={{ width: 560, height: 380, top: -160, right: -60, opacity: 0.38 }} />
-        <div className="container st-hero-grid" style={{ position: "relative" }}>
+      <section className="st-hero">
+        <div className="container st-hero-inner">
           <div className="fade-up">
             <div className="row gap-sm" style={{ marginBottom: 18 }}>
               <span className="eyebrow">Roblox status</span>
-              <span className={`status ${overall}`} style={{ fontSize: 12.5 }}><span className="dot" /> Live</span>
+              <span className={`status ${overall}`} style={{ fontSize: 12.5 }}><span className="dot" /> WEAO live</span>
             </div>
             <h1 className="display" style={{ fontSize: "clamp(38px, 5vw, 60px)" }}>
               {headline.a}<br />
               <span style={{ color: headline.color }}>{headline.b}.</span>
             </h1>
-            <p className="muted" style={{ fontSize: 16, lineHeight: 1.6, marginTop: 18, maxWidth: 460 }}>
-              Live executor + Roblox version tracking, pulled straight from WhatExploitsAreOnline. {counts.working} working - {counts.notUpdated} not updated - {counts.detected} detected.
+            <p className="muted" style={{ fontSize: 16, lineHeight: 1.6, marginTop: 18, maxWidth: 470 }}>
+              Live executor and Roblox version tracking, pulled from WhatExploitsAreOnline. {counts.working} working - {counts.notUpdated} not updated - {counts.detected} detected.
             </p>
-            <div className="row gap st-refresh-row" style={{ marginTop: 26, alignItems: "center" }}>
+            <div className="row gap" style={{ marginTop: 26, alignItems: "center", flexWrap: "wrap" }}>
               <button className="btn btn-ghost" onClick={refresh}>
                 <span style={{ display: "inline-flex", transition: "transform 0.6s var(--ease)", transform: spinning ? "rotate(360deg)" : "none" }}>
                   <Icon name="refresh" size={15} />
@@ -262,25 +259,26 @@ function Status({ go }) {
                 Refresh
               </button>
               <span className="faint mono" style={{ fontSize: 12 }}>
-                {lastUpdate ? `updated ${timeAgo(lastUpdate.toISOString())}` : loading ? "checking…" : ""}
-                <span className="blink-cursor">▌</span>
+                {lastUpdate ? `updated ${timeAgo(lastUpdate.toISOString())}` : loading ? "checking..." : ""}
+                <span className="blink-cursor">|</span>
               </span>
             </div>
           </div>
 
-          <div className="fade-up st-hero-panel">
-            {error && !data
-              ? <div className="card" style={{ padding: 22 }}>
-                  <div className="row gap-sm" style={{ color: "var(--warn)" }}><Icon name="bolt" size={16} /> <b>Status feed unavailable</b></div>
-                  <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>{String(error)}</p>
-                  <button className="btn btn-outline btn-sm" style={{ marginTop: 14 }} onClick={refresh}><Icon name="refresh" size={13} /> Try again</button>
-                </div>
-              : <VersionPanel versions={data?.versions} />}
+          <div className="fade-up">
+            {error && !data ? (
+              <div className="card" style={{ padding: 22 }}>
+                <div className="row gap-sm" style={{ color: "var(--warn)" }}><Icon name="bolt" size={16} /> <b>Status feed unavailable</b></div>
+                <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>{String(error)}</p>
+                <button className="btn btn-outline btn-sm" style={{ marginTop: 14 }} onClick={refresh}><Icon name="refresh" size={13} /> Try again</button>
+              </div>
+            ) : (
+              <VersionPanel versions={data?.versions} />
+            )}
           </div>
         </div>
       </section>
 
-      {/* ============ EXPLOITS ============ */}
       <section className="container" style={{ marginBottom: 80 }}>
         <Reveal className="row between" style={{ marginBottom: 18, alignItems: "flex-end", flexWrap: "wrap", gap: 14, display: "flex" }}>
           <div>
@@ -288,7 +286,7 @@ function Status({ go }) {
             <h2 className="display" style={{ fontSize: 26 }}>Exploit status</h2>
           </div>
           <div className="st-tools">
-            <div className="st-search"><Icon name="search" size={14} /><input placeholder="Search executors..." value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+            <div className="st-search"><Icon name="search" size={14} /><input placeholder="Search executors..." value={query} onChange={(event) => setQuery(event.target.value)} /></div>
             <div className="st-filter">
               <button className={`seg-btn ${detectionFilter === "all" ? "on" : ""}`} onClick={() => setDetectionFilter("all")}>All {counts.all}</button>
               <button className={`seg-btn ${detectionFilter === "undetected" ? "on" : ""}`} onClick={() => setDetectionFilter("undetected")}>Undetected {counts.undetected}</button>
@@ -299,14 +297,14 @@ function Status({ go }) {
               <button className={`seg-btn ${updateFilter === "working" ? "on" : ""}`} onClick={() => setUpdateFilter("working")}>Working {counts.working}</button>
               <button className={`seg-btn ${updateFilter === "not_updated" ? "on" : ""}`} onClick={() => setUpdateFilter("not_updated")}>Not updated {counts.notUpdated}</button>
             </div>
-            <button className={`seg-btn st-free ${freeOnly ? "on" : ""}`} onClick={() => setFreeOnly((v) => !v)}>Free {counts.free}</button>
+            <button className={`seg-btn st-free ${freeOnly ? "on" : ""}`} onClick={() => setFreeOnly((value) => !value)}>Free {counts.free}</button>
           </div>
         </Reveal>
 
         {loading && !data ? (
           <div className="st-grid">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="card" style={{ padding: 18, height: 150, opacity: 0.5 }}>
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="card" style={{ padding: 18, height: 150, opacity: 0.5 }}>
                 <div className="skeleton" style={{ height: 16, width: "55%", borderRadius: 6 }} />
                 <div className="skeleton" style={{ height: 12, width: "35%", borderRadius: 6, marginTop: 10 }} />
                 <div className="skeleton" style={{ height: 26, width: "70%", borderRadius: 8, marginTop: 18 }} />
@@ -321,12 +319,12 @@ function Status({ go }) {
           </div>
         ) : (
           <div className="st-grid">
-            {visible.map((e, i) => <ExploitCard key={e._id || e.title} e={e} index={i} />)}
+            {visible.map((exploit, index) => <ExploitCard key={exploit?._id || exploit?.id || exploit?.title || index} exploit={exploit} index={index} />)}
           </div>
         )}
 
         <div className="faint mono" style={{ fontSize: 11, marginTop: 22, textAlign: "center" }}>
-          Status data from <a href="https://weao.xyz" target="_blank" rel="noopener noreferrer" style={{ color: "var(--text-3)" }}>whatexploitsareonline</a>
+          Status data from <a href="https://weao.xyz" target="_blank" rel="noopener noreferrer" style={{ color: "var(--text-3)" }}>WhatExploitsAreOnline</a>
         </div>
       </section>
     </div>

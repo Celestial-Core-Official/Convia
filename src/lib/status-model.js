@@ -36,3 +36,82 @@ export function exploitSortRank(exploit) {
   if (detectionState(exploit) === "undetected") return 2;
   return 3;
 }
+
+function statusLinkKey(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+export function linkedExploitForProduct(product = {}, exploits = []) {
+  const link = statusLinkKey(product?.metadata?.statusLink || product?.statusLink);
+  if (!link) return null;
+  return (Array.isArray(exploits) ? exploits : []).find((exploit) => {
+    const keys = [exploit?.title, exploit?._id, exploit?.id, exploit?.slug, exploit?.uid]
+      .map(statusLinkKey)
+      .filter(Boolean);
+    return keys.includes(link);
+  }) || null;
+}
+
+export function productStatusView(product = {}, exploits = []) {
+  if (product?.status === "none") return { status: "none", label: "" };
+  if (product?.status === "linked") {
+    const exploit = linkedExploitForProduct(product, exploits);
+    if (exploit) {
+      if (detectionState(exploit) === "detected") return { status: "down", label: "Down" };
+      if (updateState(exploit) === "not_updated") return { status: "warn", label: "Updating" };
+      return { status: "ok", label: "Undetected" };
+    }
+    return { status: "warn", label: product?.statusLabel || "Updating" };
+  }
+  return {
+    status: product?.status || "none",
+    label: product?.statusLabel || "",
+    color: product?.status === "custom" ? product?.metadata?.statusColor : undefined,
+  };
+}
+
+export function visibleStatusProducts(products = []) {
+  return (Array.isArray(products) ? products : []).filter((product) => product?.visible !== false && product?.status !== "none");
+}
+
+export function productPlatformLabel(product = {}) {
+  const platforms = Array.isArray(product.platform) ? product.platform.filter(Boolean) : [];
+  if (product.arch === "Universal" || platforms.includes("Universal") || platforms.length >= 4) return "Universal";
+  return platforms.length ? platforms.join(" · ") : "Universal";
+}
+
+export function matchesProductStatusFilters(product, filters = {}) {
+  if (product?.visible === false) return false;
+  const status = filters.status || "all";
+  const platform = filters.platform || "All";
+  const query = (filters.query || "").trim().toLowerCase();
+  const statusView = productStatusView(product, filters.exploits || []);
+
+  if (status !== "all" && statusView.status !== status) return false;
+  if (platform !== "All") {
+    const label = productPlatformLabel(product);
+    if (platform === "Universal") {
+      if (label !== "Universal") return false;
+    } else if (label !== "Universal" && !(product?.platform || []).includes(platform)) {
+      return false;
+    }
+  }
+  if (query) {
+    const haystack = [product?.name, product?.tagline, product?.tier, product?.category]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    if (!haystack.includes(query)) return false;
+  }
+  return true;
+}
+
+export function countProductStatuses(products = [], exploits = []) {
+  const visible = visibleStatusProducts(products);
+  return {
+    all: visible.length,
+    ok: visible.filter((product) => productStatusView(product, exploits).status === "ok").length,
+    warn: visible.filter((product) => productStatusView(product, exploits).status === "warn").length,
+    down: visible.filter((product) => productStatusView(product, exploits).status === "down").length,
+  };
+}

@@ -44,20 +44,15 @@ function DashProducts() {
 
   const update = (next) => setProducts((ps) => ps.map((p) => (p.id === next.id ? next : p)));
   const remove = (id) => { if (confirm("Delete this product permanently?")) { setProducts((ps) => ps.filter((p) => p.id !== id)); setEditingId(null); } };
-  const duplicate = (p) => {
-    const copy = { ...JSON.parse(JSON.stringify(p)), id: "copy-" + Date.now(), name: p.name + " (copy)" };
-    setProducts((ps) => [copy, ...ps]);
-  };
   const addNew = () => {
     const id = "new-" + Date.now();
     const fresh = normalize({
       id, name: "New Product", tier: "EXECUTOR", category: "Executors",
-      platform: ["Windows"], arch: "x64", status: "ok", statusLabel: "Undetected",
+      platform: ["Windows"], status: "none", statusLabel: "",
       rating: 5.0, sales: 0, tagline: "Short one-line description…",
       about: "Full product description goes here.",
-      checkoutUrl: "",
       features: ["Feature one", "Feature two"],
-      keys: [{ label: "1 Month", price: 9.99, best: true }],
+      keys: [{ id: "var-" + Date.now(), label: "1 Month", price: 9.99, best: true, checkoutUrl: "" }],
     });
     setProducts((ps) => [fresh, ...ps]);
     setEditingId(id);
@@ -111,7 +106,7 @@ function DashProducts() {
                         <div className="prd-tier">{p.tier}</div>
                       </div>
                     </div>
-                    <StatusBadge status={p.status} label={p.statusLabel} />
+                    {p.status !== "none" && <StatusBadge status={p.status} label={p.statusLabel} color={p.metadata?.statusColor} />}
                   </div>
                   <div className="prd-tag">{p.tagline}</div>
                   <div className="prd-varbar">
@@ -126,9 +121,7 @@ function DashProducts() {
                   <div className="prd-foot">
                     <span className="prd-price">${lo.toFixed(2)}{hi !== lo && <span className="prd-price-hi"> – ${hi.toFixed(2)}</span>}</span>
                     <div className="prd-actions" onClick={(e) => e.stopPropagation()}>
-                      <button className="prd-mini" title={p.visible ? "Hide" : "Show"} onClick={() => update({ ...p, visible: !p.visible })}><Icon name={p.visible ? "check" : "minus"} size={15} /></button>
-                      <button className="prd-mini" title="Duplicate" onClick={() => duplicate(p)}><Icon name="copy" size={15} /></button>
-                      <button className="prd-mini" title="Edit" onClick={() => setEditingId(p.id)}><Icon name="filter" size={15} /></button>
+                      <button className="prd-action" title={p.visible ? "Hide product" : "Show product"} onClick={() => update({ ...p, visible: !p.visible })}><Icon name={p.visible ? "check" : "minus"} size={14} />{p.visible ? "Live" : "Hidden"}</button>
                     </div>
                   </div>
                 </div>
@@ -154,32 +147,40 @@ function normalize(p) {
     tier: product.tier ?? "EXECUTOR",
     category: product.category ?? "Executors",
     platform: Array.isArray(product.platform) ? product.platform : (product.platform ? String(product.platform).split(",").map((s) => s.trim()) : ["Windows"]),
-    arch: product.arch ?? "x64",
-    status: product.status ?? "ok",
-    statusLabel: product.statusLabel ?? "Undetected",
+    status: product.status ?? "none",
+    statusLabel: product.statusLabel ?? "",
     rating: product.rating ?? 5.0,
     sales: product.sales ?? 0,
     tagline: product.tagline ?? "",
     about: product.about ?? "",
     imageUrl: product.imageUrl ?? "",
-    checkoutUrl: product.checkoutUrl,
     metadata: product.metadata || {},
     features: Array.isArray(product.features) ? product.features : [],
     keys: (Array.isArray(product.keys) ? product.keys : []).map((k) => ({
+      id: k.id,
       label: k.label ?? "Plan",
       price: k.price ?? 0,
       compareAt: k.compareAt ?? null,
       badge: k.badge ?? "",
       stock: k.stock ?? "in",      // 'in' | 'low' | 'out'
       best: !!k.best,
+      checkoutUrl: k.checkoutUrl ?? k.metadata?.checkoutUrl ?? "",
+      metadata: k.metadata || {},
     })),
     visible: p.visible !== false,
   };
 }
 
 const PLATFORMS = ["Windows", "macOS", "Android", "iOS"];
-const ARCHES = ["x64", "x86", "ARM64", "Universal"];
 const CATS = ["Executors", "Key Systems", "Subscriptions", "Bundles"];
+const STATUS_PRESETS = [
+  { s: "ok", l: "Undetected" },
+  { s: "warn", l: "Updating" },
+  { s: "down", l: "Down" },
+  { s: "custom", l: "Custom" },
+  { s: "linked", l: "Linked" },
+  { s: "none", l: "No status" },
+];
 
 /* =========================================================
    FULL-PAGE PRODUCT EDITOR
@@ -190,6 +191,7 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
 
   // push edits upward (debounced-ish: every change)
   const set = (key, val) => { const next = { ...p, [key]: val }; setP(next); onChange(next); };
+  const setMetadata = (key, val) => set("metadata", { ...(p.metadata || {}), [key]: val });
 
   const onPickImage = async (e) => {
     const file = e.target.files?.[0];
@@ -215,9 +217,9 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
 
   /* --- variations --- */
   const setVar = (i, key, val) => set("keys", p.keys.map((k, idx) => (idx === i ? { ...k, [key]: val } : k)));
-  const addVar = () => set("keys", [...p.keys, { label: "New plan", price: 9.99, compareAt: null, badge: "", stock: "in", best: false }]);
+  const addVar = () => set("keys", [...p.keys, { id: "var-" + Date.now(), label: "New plan", price: 9.99, compareAt: null, badge: "", stock: "in", best: false, checkoutUrl: "" }]);
   const removeVar = (i) => set("keys", p.keys.filter((_, idx) => idx !== i));
-  const dupVar = (i) => { const arr = [...p.keys]; arr.splice(i + 1, 0, { ...arr[i], best: false }); set("keys", arr); };
+  const dupVar = (i) => { const arr = [...p.keys]; arr.splice(i + 1, 0, { ...arr[i], id: "var-" + Date.now(), best: false }); set("keys", arr); };
   const moveVar = (i, dir) => {
     const arr = [...p.keys]; const j = i + dir;
     if (j < 0 || j >= arr.length) return;
@@ -254,7 +256,8 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
             <div className="prd-row2">
               <div className="dsh-field"><label className="dsh-label">Tier label</label><input className="dsh-input" value={p.tier} onChange={(e) => set("tier", e.target.value.toUpperCase())} /></div>
               <div className="dsh-field"><label className="dsh-label">Category</label>
-                <select className="dsh-select" value={p.category} onChange={(e) => set("category", e.target.value)}>{CATS.map((c) => <option key={c}>{c}</option>)}</select>
+                <input className="dsh-input" list="ck-product-categories" value={p.category} onChange={(e) => set("category", e.target.value)} />
+                <datalist id="ck-product-categories">{CATS.map((c) => <option key={c} value={c} />)}</datalist>
               </div>
             </div>
             <div className="dsh-field" style={{ marginBottom: 0 }}>
@@ -275,17 +278,13 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
                 </div>
               </div>
             </div>
-            <div className="dsh-field" style={{ marginTop: 16, marginBottom: 0 }}>
-              <label className="dsh-label">Checkout URL</label>
-              <input className="dsh-input mono" placeholder="https://..." value={p.checkoutUrl || ""} onChange={(e) => set("checkoutUrl", e.target.value)} />
-            </div>
           </div>
 
           {/* copy */}
           <div className="pe-sec">
             <div className="pe-sec-h"><span className="pe-sec-ic"><Icon name="filter" size={16} /></span><div><div className="pe-sec-t">Description</div><div className="pe-sec-s">Public-facing copy</div></div></div>
-            <div className="dsh-field"><label className="dsh-label">Tagline (one line)</label><input className="dsh-input" value={p.tagline} onChange={(e) => set("tagline", e.target.value)} /></div>
-            <div className="dsh-field"><label className="dsh-label">About (full description)</label><textarea className="dsh-textarea" style={{ minHeight: 110 }} value={p.about} onChange={(e) => set("about", e.target.value)} /></div>
+            <div className="dsh-field"><label className="dsh-label">Tagline (one line)</label><input className="dsh-input" value={p.tagline} onChange={(e) => set("tagline", e.target.value)} /><div className="pe-help">Shown on product cards / shop</div></div>
+            <div className="dsh-field"><label className="dsh-label">About (full description)</label><textarea className="dsh-textarea" style={{ minHeight: 110 }} value={p.about} onChange={(e) => set("about", e.target.value)} /><div className="pe-help">Shown on the product detail page.</div></div>
           </div>
 
           {/* features */}
@@ -362,6 +361,11 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
                       </div>
                     </div>
 
+                    <div className="pe-var-field full">
+                      <label>Checkout URL</label>
+                      <input className="dsh-input mono" value={k.checkoutUrl || ""} onChange={(e) => setVar(i, "checkoutUrl", e.target.value)} placeholder="https://checkout.example/plan" />
+                    </div>
+
                     <div className="pe-var-foot">
                       <button className={`pe-best ${k.best ? "on" : ""}`} onClick={() => setBest(i)}>
                         <Icon name="star" size={13} /> {k.best ? "Best value" : "Mark best value"}
@@ -388,7 +392,7 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
 
           {/* availability */}
           <div className="pe-sec">
-            <div className="pe-sec-h"><span className="pe-sec-ic"><Icon name="grid" size={16} /></span><div><div className="pe-sec-t">Platforms &amp; build</div><div className="pe-sec-s">Where this product runs</div></div></div>
+            <div className="pe-sec-h"><span className="pe-sec-ic"><Icon name="grid" size={16} /></span><div><div className="pe-sec-t">Platforms</div><div className="pe-sec-s">Where this product runs</div></div></div>
             <div className="dsh-field">
               <label className="dsh-label">Platforms</label>
               <div className="pe-platrow">
@@ -399,10 +403,6 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
                 ))}
               </div>
             </div>
-            <div className="dsh-field">
-              <label className="dsh-label">Architecture</label>
-              <select className="dsh-select" value={p.arch} onChange={(e) => set("arch", e.target.value)}>{ARCHES.map((x) => <option key={x}>{x}</option>)}</select>
-            </div>
           </div>
 
           {/* status + stats */}
@@ -411,8 +411,8 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
             <div className="dsh-field">
               <label className="dsh-label">Status</label>
               <div className="prd-statusgroup">
-                {[{ s: "ok", l: "Undetected" }, { s: "warn", l: "Updating" }, { s: "down", l: "Down" }].map((o) => (
-                  <button key={o.s} className={p.status === o.s ? `sel-${o.s}` : ""} onClick={() => { set("status", o.s); set("statusLabel", o.l); }}>{o.l}</button>
+                {STATUS_PRESETS.map((o) => (
+                  <button key={`${o.s}-${o.l}`} className={p.status === o.s ? `sel-${o.s}` : ""} onClick={() => { const next = { ...p, status: o.s, statusLabel: o.s === "none" ? "" : o.l }; setP(next); onChange(next); }}>{o.l}</button>
                 ))}
               </div>
             </div>
@@ -420,6 +420,8 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
               <div className="dsh-field"><label className="dsh-label">Status text</label><input className="dsh-input" value={p.statusLabel} onChange={(e) => set("statusLabel", e.target.value)} /></div>
               <div className="dsh-field"><label className="dsh-label">Rating (0–5)</label><input className="dsh-input mono" type="number" step="0.1" max="5" min="0" value={p.rating} onChange={(e) => set("rating", parseFloat(e.target.value) || 0)} /></div>
             </div>
+            {p.status === "custom" && <div className="dsh-field"><label className="dsh-label">Custom color</label><input className="dsh-input mono" type="color" value={p.metadata?.statusColor || "#38bdf8"} onChange={(e) => setMetadata("statusColor", e.target.value)} /></div>}
+            {p.status === "linked" && <div className="dsh-field"><label className="dsh-label">/status exploit link</label><input className="dsh-input" placeholder="Exploit title or uid" value={p.metadata?.statusLink || ""} onChange={(e) => setMetadata("statusLink", e.target.value)} /></div>}
             <div className="dsh-field"><label className="dsh-label">Units sold</label><input className="dsh-input mono" type="number" value={p.sales} onChange={(e) => set("sales", parseInt(e.target.value) || 0)} /></div>
             <div className="prd-vis" style={{ marginTop: 4 }}>
               <div><div style={{ fontSize: 13.5, fontWeight: 500 }}>Visible on site</div><div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 2 }}>Show in the public shop</div></div>
@@ -462,23 +464,27 @@ function ProductStyles() {
       .prd-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 13px; border-top: 1px solid var(--border-soft); }
       .prd-price { font-family: var(--mono); font-size: 18px; font-weight: 600; }
       .prd-price-hi { color: var(--text-3); font-weight: 500; font-size: 14px; }
-      .prd-actions { display: flex; gap: 7px; }
+      .prd-actions { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
       .prd-mini { width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); transition: all 0.15s var(--ease); }
       .prd-mini:hover { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }
+      .prd-action { height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); font-size: 11.5px; font-weight: 600; transition: all 0.15s var(--ease); }
+      .prd-action:hover { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); }
       .prd-addcard { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 180px; border-radius: var(--r-lg); border: 1.5px dashed var(--border); background: transparent; color: var(--text-3); font-size: 13.5px; font-weight: 500; transition: all 0.16s var(--ease); }
       .prd-addcard:hover { border-color: var(--accent-line); color: var(--accent-hi); background: var(--accent-soft); }
 
       .prd-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-      .prd-statusgroup { display: flex; gap: 8px; }
-      .prd-statusgroup button { flex: 1; padding: 9px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); font-size: 12px; font-weight: 500; transition: all 0.15s var(--ease); }
+      .prd-statusgroup { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .prd-statusgroup button { padding: 9px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); font-size: 12px; font-weight: 500; transition: all 0.15s var(--ease); }
       .prd-statusgroup button.sel-ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
       .prd-statusgroup button.sel-warn { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
       .prd-statusgroup button.sel-down { background: var(--down-bg); border-color: var(--down); color: var(--down); }
+      .prd-statusgroup button.sel-custom, .prd-statusgroup button.sel-linked { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-hi); }
+      .prd-statusgroup button.sel-none { background: var(--surface); border-color: var(--border-strong); color: var(--text-2); }
       .prd-vis { display: flex; align-items: center; justify-content: space-between; padding: 13px 15px; background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--r-sm); }
 
       /* ---------- editor ---------- */
       .pe { animation: fadeIn 0.22s var(--ease); }
-      .pe-head { position: sticky; top: 70px; z-index: 15; display: flex; align-items: center; gap: 12px; padding: 14px 0; margin-bottom: 8px; background: oklch(0.135 0.006 274 / 0.9); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-soft); }
+      .pe-head { position: sticky; top: 70px; z-index: 15; display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 8px; background: oklch(0.135 0.006 274 / 0.9); backdrop-filter: blur(12px); border: 1px solid var(--border-soft); border-radius: var(--r-lg); }
       .pe-head-name { font-size: 18px; font-weight: 700; letter-spacing: -0.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .pe-head-sub { font-family: var(--mono); font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
       .pe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; padding-top: 12px; }
@@ -491,6 +497,7 @@ function ProductStyles() {
       .pe-sec-ic.accent { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-hi); }
       .pe-sec-t { font-size: 14.5px; font-weight: 600; }
       .pe-sec-s { font-size: 12px; color: var(--text-3); margin-top: 1px; }
+      .pe-help { font-size: 11.5px; color: var(--text-4); margin-top: 6px; }
 
       /* features */
       .pe-featlist { display: flex; flex-direction: column; gap: 8px; }
@@ -516,6 +523,7 @@ function ProductStyles() {
       .pe-var-row1, .pe-var-row2 { display: flex; gap: 10px; }
       .pe-var-field { display: flex; flex-direction: column; gap: 5px; width: 90px; flex-shrink: 0; }
       .pe-var-field.grow { flex: 1; width: auto; min-width: 0; }
+      .pe-var-field.full { width: 100%; flex: 1 1 100%; }
       .pe-var-field label { font-size: 10.5px; font-weight: 500; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }
       .pe-var-field .dsh-input, .pe-var-field .dsh-select { padding: 8px 10px; font-size: 13px; }
       .pe-var-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 3px; }

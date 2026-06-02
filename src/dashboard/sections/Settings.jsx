@@ -1,7 +1,7 @@
 import React from 'react';
-import { PAYMENT_BADGE_ORDER, normalizePaymentSettings } from "../../lib/payments-model.js";
+import { normalizePaymentSettings } from "../../lib/payments-model.js";
 
-function DashSettings() {
+function DashSettings({ currentRole = "Owner" }) {
   const [settings, setSettings] = React.useState(() => mergeSettings(window.CK?.SETTINGS));
   const [admins, setAdmins] = React.useState(() => window.CK?.ADMINS || []);
   const [newId, setNewId] = React.useState("");
@@ -26,10 +26,6 @@ function DashSettings() {
   }, [settings]);
 
   const set = (group, key, val) => setSettings((s) => ({ ...s, [group]: { ...s[group], [key]: val } }));
-  const togglePayment = (m) => setSettings((s) => {
-    const payments = normalizePaymentSettings(s.payments);
-    return { ...s, payments: { ...payments, [m]: !payments[m] } };
-  });
 
   const persistAdmins = React.useCallback(async (list) => {
     setSaveState("saving");
@@ -53,8 +49,8 @@ function DashSettings() {
   };
 
   const g = settings.general, store = settings.store, dis = settings.discord;
-  const payList = PAYMENT_BADGE_ORDER;
   const roleColor = { Owner: "var(--accent-hi)", Admin: "var(--ok)", Support: "var(--warn)" };
+  const canManageAdmins = currentRole === "Owner";
 
   const saveIndicator = {
     saving: <span className="status" style={{ color: "var(--text-3)", alignSelf: "center", fontSize: 12 }}>Saving…</span>,
@@ -79,17 +75,10 @@ function DashSettings() {
         .setg-row-name { font-size: 13.5px; font-weight: 500; }
         .setg-row-desc { font-size: 12px; color: var(--text-3); margin-top: 2px; max-width: 380px; }
 
-        .setg-pays { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
-        .setg-pay { display: flex; align-items: center; gap: 10px; padding: 12px 13px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; transition: all 0.15s var(--ease); }
-        .setg-pay:hover { border-color: var(--border-strong); }
-        .setg-pay.on { background: var(--accent-soft); border-color: var(--accent-line); }
-        .setg-pay-box { width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--border-strong); display: grid; place-items: center; flex-shrink: 0; }
-        .setg-pay.on .setg-pay-box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-        .setg-pay-name { font-size: 12.5px; font-weight: 500; }
-
         .setg-admins { display: flex; flex-direction: column; gap: 8px; }
         .setg-admin { display: flex; align-items: center; gap: 13px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--border-soft); }
-        .setg-admin-av { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(150deg, var(--accent-hi), var(--accent-dim)); flex-shrink: 0; }
+        .setg-admin-av { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; color: #fff; background: linear-gradient(150deg, var(--accent-hi), var(--accent-dim)); flex-shrink: 0; overflow: hidden; }
+        .setg-admin-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .setg-admin-name { font-size: 13.5px; font-weight: 600; }
         .setg-admin-id { font-family: var(--mono); font-size: 11px; color: var(--text-4); margin-top: 2px; }
         .setg-role { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; padding: 4px 9px; border-radius: var(--r-xs); border: 1px solid var(--border); text-transform: uppercase; }
@@ -110,11 +99,12 @@ function DashSettings() {
           <div className="dsh-field"><label className="dsh-label">Store name</label><input className="dsh-input" value={g.storeName} onChange={(e) => set("general", "storeName", e.target.value)} /></div>
           <div className="dsh-field"><label className="dsh-label">Tagline</label><input className="dsh-input" value={g.tagline} onChange={(e) => set("general", "tagline", e.target.value)} /></div>
           <div className="dsh-field"><label className="dsh-label">Support email</label><input className="dsh-input mono" value={g.supportEmail} onChange={(e) => set("general", "supportEmail", e.target.value)} /></div>
-          <div className="dsh-field"><label className="dsh-label">Currency</label>
+          <div className="dsh-field"><label className="dsh-label">Support URL</label><input className="dsh-input mono" value={g.supportUrl} onChange={(e) => set("general", "supportUrl", e.target.value)} placeholder="https://discord.gg/cheapkeyz" /></div>
+          {false && <div className="dsh-field"><label className="dsh-label">Currency</label>
             <select className="dsh-select" value={g.currency} onChange={(e) => set("general", "currency", e.target.value)}>
               {["USD ($)", "EUR (€)", "GBP (£)", "Robux (R$)"].map((x) => <option key={x}>{x}</option>)}
             </select>
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -136,35 +126,15 @@ function DashSettings() {
         ))}
       </div>
 
-      {/* PAYMENTS */}
-      <div className="setg-sec">
-        <div className="setg-sec-head">
-          <span className="setg-sec-ic"><Icon name="wallet" size={18} /></span>
-          <div><div className="setg-sec-title">Payment badges</div><div className="setg-sec-sub">Display only - shown as accepted methods in the footer. No checkout happens on this site.</div></div>
-        </div>
-        <div className="setg-pays">
-          {payList.map((m) => (
-            <div key={m} className={`setg-pay ${settings.payments[m] ? "on" : ""}`} onClick={() => togglePayment(m)}>
-              <span className="setg-pay-box">{settings.payments[m] && <Icon name="check" size={13} />}</span>
-              <span className="setg-pay-name">{m}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
       {/* DISCORD */}
       <div className="setg-sec">
         <div className="setg-sec-head">
           <span className="setg-sec-ic"><Icon name="headset" size={18} /></span>
-          <div><div className="setg-sec-title">Discord integration</div><div className="setg-sec-sub">OAuth login and community link.</div></div>
+          <div><div className="setg-sec-title">Discord</div><div className="setg-sec-sub">Public community and support invite.</div></div>
         </div>
-        <div className="setg-grid2">
-          <div className="dsh-field"><label className="dsh-label">Server invite URL</label><input className="dsh-input mono" value={dis.invite} onChange={(e) => set("discord", "invite", e.target.value)} /></div>
-          <div className="dsh-field"><label className="dsh-label">OAuth client ID</label><input className="dsh-input mono" value={dis.clientId} onChange={(e) => set("discord", "clientId", e.target.value)} /></div>
-        </div>
-        <div className="setg-row" style={{ marginTop: 4 }}>
-          <div><div className="setg-row-name">Require Discord login for dashboard</div><div className="setg-row-desc">Only whitelisted Discord IDs below can open this panel.</div></div>
-          <div className={`dsh-toggle ${dis.gateDashboard ? "on" : ""}`} onClick={() => set("discord", "gateDashboard", !dis.gateDashboard)} />
+        <div className="dsh-field">
+          <label className="dsh-label">Server invite URL</label>
+          <input className="dsh-input mono" value={dis.invite} onChange={(e) => set("discord", "invite", e.target.value)} />
         </div>
       </div>
 
@@ -177,7 +147,9 @@ function DashSettings() {
         <div className="setg-admins">
           {admins.map((a) => (
             <div key={a.id} className="setg-admin">
-              <div className="setg-admin-av" style={a.role !== "Owner" ? { background: "linear-gradient(150deg, var(--surface-3), var(--surface-2))", color: "var(--text-2)" } : null}>{(a.name || "?")[0].toUpperCase()}</div>
+              <div className="setg-admin-av" style={a.role !== "Owner" ? { background: "linear-gradient(150deg, var(--surface-3), var(--surface-2))", color: "var(--text-2)" } : null}>
+                {a.avatar ? <img src={a.avatar} alt={a.name || "Admin"} referrerPolicy="no-referrer" /> : (a.name || "?")[0].toUpperCase()}
+              </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="row gap-sm">
                   <span className="setg-admin-name">{a.name}</span>
@@ -186,10 +158,11 @@ function DashSettings() {
                 <div className="setg-admin-id">{a.id}</div>
               </div>
               <span className="setg-role" style={{ color: roleColor[a.role], borderColor: roleColor[a.role] }}>{a.role}</span>
-              {!a.you && <button className="prd-mini" title="Remove" onClick={() => removeAdmin(a.id)} style={{ color: "var(--down)" }}><Icon name="minus" size={15} /></button>}
+              {canManageAdmins && !a.you && <button className="prd-mini" title="Remove" onClick={() => removeAdmin(a.id)} style={{ color: "var(--down)" }}><Icon name="minus" size={15} /></button>}
             </div>
           ))}
         </div>
+        {canManageAdmins && (
         <div className="setg-addrow">
           <input className="dsh-input mono" placeholder="Discord ID (e.g. 1849201048576…)" value={newId} onChange={(e) => setNewId(e.target.value.replace(/[^\d]/g, ""))} />
           <input className="dsh-input" placeholder="Label / name" value={newName} onChange={(e) => setNewName(e.target.value)} />
@@ -198,6 +171,7 @@ function DashSettings() {
           </select>
           <button className="dsh-btn dsh-btn-accent" onClick={addAdmin}><Icon name="plus" size={15} /> Add</button>
         </div>
+        )}
       </div>
 
       {/* DANGER */}
@@ -217,10 +191,10 @@ function DashSettings() {
 
 function defaultSettings() {
   return {
-    general: { storeName: "CheapKeyz", tagline: "Premium Roblox Keys", supportEmail: "support@cheapkeyz.gg", currency: "USD ($)" },
+    general: { storeName: "CheapKeyz", tagline: "Premium Roblox Keys", supportEmail: "support@cheapkeyz.gg", supportUrl: "https://discord.gg/cheapkeyz" },
     store: { maintenance: false, showStock: false, showStatus: true },
     payments: normalizePaymentSettings(),
-    discord: { invite: "https://discord.gg/cheapkeyz", clientId: "1184920104857600000", gateDashboard: true },
+    discord: { invite: "https://discord.gg/cheapkeyz" },
   };
 }
 

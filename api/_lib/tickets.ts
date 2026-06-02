@@ -1,4 +1,4 @@
-import { adminDb, getSessionContext } from "./store";
+import { adminDb, getSessionContext, writeDashboardEvent } from "./store";
 
 const TICKET_STATUSES = new Set(["open", "pending", "closed"]);
 const TICKET_PRIORITIES = new Set(["low", "med", "high"]);
@@ -93,6 +93,7 @@ export async function createTicket(token: string, payload: any) {
   if (messageError) throw messageError;
 
   await adminDb.from("tickets").update({ updated_at: new Date().toISOString() }).eq("id", ticket.id);
+  await writeDashboardEvent(session.user, "create-ticket", `Opened ticket #${ticket.id}: ${subject}`, 285);
   return { status: 200, body: { ok: true, ticketId: ticket.id } };
 }
 
@@ -112,26 +113,34 @@ export async function replyToTicket(token: string, payload: any) {
     .maybeSingle();
   if (ticketError) throw ticketError;
   if (!ticket) return { status: 404, body: { error: "Ticket not found" } };
-  if (!session.isAdmin && ticket.user_id !== session.user.id) {
-    return { status: 403, body: { error: "You cannot reply to this ticket" } };
+  if (ticket.status === "closed") {
+    return { status: 409, body: { error: "Closed tickets cannot receive replies" } };
   }
 
-  const authorType = session.isAdmin ? "admin" : "user";
-  const nextStatus = authorType === "admin" ? "pending" : "open";
+  const requestedAuthor = payload.as === "user" ? "user" : session.isAdmin ? "admin" : "user";
+  if (requestedAuthor === "user" && ticket.user_id !== session.user.id) {
+    return { status: 403, body: { error: "You cannot reply to this ticket" } };
+  }
+  await ensureProfile(session.user);
 
   const { error: messageError } = await adminDb.from("ticket_messages").insert({
     ticket_id: ticketId,
     author_id: session.user.id,
-    author_type: authorType,
+    author_type: requestedAuthor,
     body: message,
   });
   if (messageError) throw messageError;
 
   const { error: updateError } = await adminDb
     .from("tickets")
-    .update({ status: nextStatus, updated_at: new Date().toISOString() })
+    .update({
+      status: requestedAuthor === "admin" ? "pending" : "open",
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", ticketId);
   if (updateError) throw updateError;
+
+  await writeDashboardEvent(session.user, "reply-ticket", `Replied to ticket #${ticketId}`, requestedAuthor === "admin" ? 35 : 285);
 
   return { status: 200, body: { ok: true } };
 }

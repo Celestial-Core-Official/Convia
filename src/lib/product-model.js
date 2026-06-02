@@ -2,14 +2,23 @@ function cleanCheckoutUrl(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export function checkoutUrlForProduct(product = {}) {
-  return cleanCheckoutUrl(product.checkoutUrl ?? product.metadata?.checkoutUrl ?? "");
+export function checkoutUrlForProduct(product = {}, variationId) {
+  const keys = Array.isArray(product.keys) ? product.keys : [];
+  const selected = keys.find((key) => String(key.id) === String(variationId)) || keys[0];
+  return cleanCheckoutUrl(selected?.checkoutUrl ?? selected?.metadata?.checkoutUrl ?? "");
 }
 
 export function normalizeProductCheckout(product = {}) {
+  const keys = Array.isArray(product.keys)
+    ? product.keys.map((key) => ({
+      ...key,
+      checkoutUrl: cleanCheckoutUrl(key.checkoutUrl ?? key.metadata?.checkoutUrl ?? ""),
+    }))
+    : product.keys;
   return {
     ...product,
-    checkoutUrl: cleanCheckoutUrl(product.checkoutUrl ?? product.metadata?.checkoutUrl ?? product.metadata?.redirectUrl ?? ""),
+    checkoutUrl: "",
+    keys,
   };
 }
 

@@ -3,8 +3,11 @@ import test from "node:test";
 
 import {
   countExploitStatuses,
+  countProductStatuses,
   detectionState,
+  matchesProductStatusFilters,
   matchesExploitFilters,
+  productStatusView,
   updateState,
 } from "../src/lib/status-model.js";
 
@@ -49,5 +52,52 @@ test("counts expose Detected/Undetected separately from Working/Not updated", ()
     working: 2,
     notUpdated: 1,
     free: 1,
+  });
+});
+
+test("product status counts exclude manually hidden products", () => {
+  const counts = countProductStatuses([
+    { id: "a", status: "ok", visible: true },
+    { id: "b", status: "warn", visible: true },
+    { id: "c", status: "down", visible: true },
+    { id: "hidden", status: "down", visible: false },
+  ]);
+
+  assert.deepEqual(counts, {
+    all: 3,
+    ok: 1,
+    warn: 1,
+    down: 1,
+  });
+});
+
+test("product status filters match status, universal platform, and query", () => {
+  const product = {
+    name: "Velocity",
+    tagline: "Fast executor",
+    tier: "Premium",
+    status: "ok",
+    platform: ["Windows", "macOS", "Android", "iOS"],
+  };
+
+  assert.equal(matchesProductStatusFilters(product, { status: "ok", platform: "Universal", query: "velo" }), true);
+  assert.equal(matchesProductStatusFilters(product, { status: "down", platform: "Universal", query: "velo" }), false);
+  assert.equal(matchesProductStatusFilters({ ...product, visible: false }, { status: "all", platform: "All", query: "" }), false);
+});
+
+test("linked product status derives from matching WEAO exploit state", () => {
+  const product = { status: "linked", statusLabel: "Linked", metadata: { statusLink: "Velocity" } };
+
+  assert.deepEqual(productStatusView(product, [{ title: "Velocity", detected: false, updateStatus: true }]), {
+    status: "ok",
+    label: "Undetected",
+  });
+  assert.deepEqual(productStatusView(product, [{ title: "Velocity", detected: false, updateStatus: false }]), {
+    status: "warn",
+    label: "Updating",
+  });
+  assert.deepEqual(productStatusView(product, [{ title: "Velocity", detected: true, updateStatus: true }]), {
+    status: "down",
+    label: "Down",
   });
 });

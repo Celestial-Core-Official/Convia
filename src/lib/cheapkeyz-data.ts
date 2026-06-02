@@ -28,10 +28,10 @@ export const emptyStore = (): CheapKeyzStore => ({
   PAYMENTS: [],
   FAQ: [],
   SETTINGS: {
-    general: { storeName: "CheapKeyz", tagline: "", supportEmail: "", currency: "USD ($)" },
+    general: { storeName: "CheapKeyz", tagline: "", supportEmail: "" },
     store: { maintenance: false, showStock: false, showStatus: true },
     payments: normalizePaymentSettings(),
-    discord: { invite: "", clientId: "", gateDashboard: true },
+    discord: { invite: "" },
   },
   APPEARANCE: {},
   ACCOUNT: {
@@ -152,9 +152,13 @@ export async function bootstrapFirstOwner(): Promise<void> {
 export async function saveSiteSettings(settings: any, appearance?: any) {
   try {
     const { redirectUrl: _legacyRedirectUrl, ...storeSettings } = settings?.store || {};
+    const { clientId: _clientId, gateDashboard: _gateDashboard, ...discordSettings } = settings?.discord || {};
+    const { currency: _legacyCurrency, ...generalSettings } = settings?.general || {};
     const normalizedSettings = {
       ...settings,
+      general: generalSettings,
       store: storeSettings,
+      discord: discordSettings,
       payments: serializePaymentSettings(settings?.payments),
     };
     const data = await apiJson("/api/dashboard", {
@@ -180,7 +184,23 @@ export async function saveSiteSettings(settings: any, appearance?: any) {
 
 export async function saveAppearance(appearance: any) {
   const settings = window.CK?.SETTINGS || emptyStore().SETTINGS;
-  return saveSiteSettings(settings, appearance);
+  try {
+    const data = await apiJson("/api/dashboard", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "save-appearance",
+        settings,
+        appearance,
+      }),
+    });
+    if (data.store) {
+      applyStore(data.store);
+      window.dispatchEvent(new CustomEvent("cheapkeyz:appearance", { detail: data.store.APPEARANCE }));
+    }
+    return { error: null };
+  } catch (error) {
+    return { error };
+  }
 }
 
 export async function saveProducts(products: any[]) {
@@ -197,15 +217,27 @@ export async function saveProducts(products: any[]) {
 }
 
 export async function uploadProductImage(file: File): Promise<{ url: string | null; error: any }> {
-  if (!supabase) return { url: null, error: new Error("Supabase is not configured.") };
-  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
-  const path = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error } = await supabase.storage
-    .from("product-images")
-    .upload(path, file, { cacheControl: "3600", upsert: false, contentType: file.type || undefined });
-  if (error) return { url: null, error };
-  const { data } = supabase.storage.from("product-images").getPublicUrl(path);
-  return { url: data.publicUrl, error: null };
+  if (file.size > 3 * 1024 * 1024) return { url: null, error: new Error("Image must be 3MB or smaller.") };
+  try {
+    const base64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error || new Error("Could not read image."));
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.readAsDataURL(file);
+    });
+    const data = await apiJson("/api/dashboard", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "upload-product-image",
+        fileName: file.name,
+        contentType: file.type || "image/png",
+        base64,
+      }),
+    });
+    return { url: data.url || null, error: null };
+  } catch (error) {
+    return { url: null, error };
+  }
 }
 
 export async function saveAdmins(admins: any[]) {
@@ -234,11 +266,13 @@ export async function createTicket(ticket: { subject: string; message: string; p
   }
 }
 
-export async function replyToTicket(ticketId: number | string, message: string) {
+export async function replyToTicket(ticketId: number | string, message: string, as?: "user" | "admin") {
   try {
+    const body: any = { action: as === "admin" ? "reply-ticket-admin" : "reply-ticket", ticketId, message };
+    if (as) body.as = as;
     const data = await apiJson("/api/dashboard", {
       method: "POST",
-      body: JSON.stringify({ action: "reply-ticket", ticketId, message }),
+      body: JSON.stringify(body),
     });
     if (data.store) applyStore(data.store);
     return { error: null };

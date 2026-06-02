@@ -22,22 +22,28 @@ function AdminDashboard({ go, logout }) {
     window.dispatchEvent(new CustomEvent("cheapkeyz:appearance", { detail: siteConfig }));
   }, [siteConfig]);
 
+  const me = (window.CK?.ADMINS || []).find((a) => a.you) || {};
+  const role = dashboardRole(me.role);
   const nav = [
     { id: "overview",   label: "Overview",    icon: "grid" },
     { id: "products",   label: "Products",    icon: "key" },
-    { id: "tickets",    label: "Tickets",     icon: "headset", badge: 3 },
+    { id: "tickets",    label: "Tickets",     icon: "headset", badge: (window.CK?.TICKETS || []).filter((t) => t.status === "open").length || null },
     { id: "appearance", label: "Appearance",  icon: "sparkle" },
     { id: "settings",   label: "Settings",    icon: "gauge" },
-  ];
+  ].filter((n) => canAccessDashboardSection(role, n.id));
+  const canAccess = React.useCallback((section) => canAccessDashboardSection(role, section), [role]);
+
+  React.useEffect(() => {
+    if (!nav.some((n) => n.id === view)) setView(nav[0]?.id || "overview");
+  }, [role, view]);
 
   const activeLabel = nav.find((n) => n.id === view)?.label || "Overview";
 
   // Identify the signed-in admin: name + Discord avatar from their own profile
   // (ACCOUNT.user), role from the admin roster entry flagged `you`.
-  const me = (window.CK?.ADMINS || []).find((a) => a.you) || {};
   const acct = window.CK?.ACCOUNT?.user || {};
   const meName = acct.name || me.name || "Admin";
-  const meRole = me.role || "Admin";
+  const meRole = role;
   const meAvatar = acct.avatar || null;
   const meInitial = (meName[0] || "A").toUpperCase();
 
@@ -45,14 +51,34 @@ function AdminDashboard({ go, logout }) {
     <div className="dsh">
       <DashStyles />
 
-      {/* ---------------- Sidebar ---------------- */}
-      <aside className="dsh-side">
+      <header className="dsh-top">
         <div className="dsh-brand">
           <LogoMark size={26} />
           <div className="dsh-brand-word"><b>Cheap</b><span>Keyz</span></div>
           <span className="dsh-brand-tag">ADMIN</span>
         </div>
+        <div className="dsh-top-center">
+          <div className="dsh-top-crumb">Dashboard / {activeLabel}</div>
+          <h1 className="dsh-top-title">{activeLabel}</h1>
+        </div>
+        <div className="dsh-top-right">
+          <div className="dsh-admin">
+            <div className="dsh-admin-av">
+              {meAvatar
+                ? <img src={meAvatar} alt={meName} referrerPolicy="no-referrer" />
+                : meInitial}
+            </div>
+            <div className="dsh-admin-meta">
+              <div className="dsh-admin-name">{meName}</div>
+              <div className="dsh-admin-role">{meRole}</div>
+            </div>
+          </div>
+        </div>
+      </header>
 
+      <div className="dsh-layout">
+      {/* ---------------- Sidebar ---------------- */}
+      <aside className="dsh-side">
         <nav className="dsh-nav">
           <div className="dsh-nav-label">Manage</div>
           {nav.map((n) => (
@@ -76,43 +102,42 @@ function AdminDashboard({ go, logout }) {
 
       {/* ---------------- Main ---------------- */}
       <div className="dsh-main">
-        <header className="dsh-top">
-          <div>
-            <div className="dsh-top-crumb">Dashboard / {activeLabel}</div>
-            <h1 className="dsh-top-title">{activeLabel}</h1>
-          </div>
-          <div className="dsh-top-right">
-            <div className="dsh-admin">
-              <div className="dsh-admin-av">
-                {meAvatar
-                  ? <img src={meAvatar} alt={meName} referrerPolicy="no-referrer" />
-                  : meInitial}
-              </div>
-              <div className="dsh-admin-meta">
-                <div className="dsh-admin-name">{meName}</div>
-                <div className="dsh-admin-role">{meRole}</div>
-              </div>
-            </div>
-          </div>
-        </header>
-
         <main className="dsh-body">
-          {view === "overview"   && <DashOverview siteConfig={siteConfig} setView={setView} />}
-          {view === "products"   && <DashProducts />}
-          {view === "tickets"    && <DashTickets />}
-          {view === "appearance" && <DashAppearance siteConfig={siteConfig} setSiteConfig={setSiteConfig} />}
-          {view === "settings"   && <DashSettings />}
+          {view === "overview"   && canAccess("overview") && <DashOverview siteConfig={siteConfig} setView={setView} canAccess={canAccess} />}
+          {view === "products"   && canAccess("products") && <DashProducts />}
+          {view === "tickets"    && canAccess("tickets") && <DashTickets />}
+          {view === "appearance" && canAccess("appearance") && <DashAppearance siteConfig={siteConfig} setSiteConfig={setSiteConfig} />}
+          {view === "settings"   && canAccess("settings") && <DashSettings currentRole={role} />}
         </main>
+      </div>
       </div>
     </div>
   );
 }
 
+function dashboardRole(role) {
+  const value = String(role || "Admin").trim().toLowerCase();
+  if (value === "owner") return "Owner";
+  if (value === "support") return "Support";
+  return "Admin";
+}
+
+function canAccessDashboardSection(role, section) {
+  if (section === "overview") return true;
+  if (role === "Owner") return true;
+  if (role === "Admin") return true;
+  if (role === "Support") return section === "tickets";
+  return false;
+}
+
 /* =========================================================
    OVERVIEW
    ========================================================= */
-function DashOverview({ siteConfig, setView }) {
-  const products = (window.CK?.PRODUCTS || []).slice(0, 5);
+function DashOverview({ siteConfig, setView, canAccess = () => true }) {
+  const [range, setRange] = React.useState("12w");
+  const [showAllActivity, setShowAllActivity] = React.useState(false);
+  const [productOrder, setProductOrder] = React.useState("sales");
+  const allProducts = window.CK?.PRODUCTS || [];
   const events = window.CK?.EVENTS || [];
   const kpis = [
     { label: "Revenue (30d)", value: "$0", delta: "live", up: true,  icon: "wallet" },
@@ -120,7 +145,8 @@ function DashOverview({ siteConfig, setView }) {
     { label: "Active keys",   value: "0",  delta: "live", up: true,  icon: "key" },
     { label: "Open tickets",  value: String((window.CK?.TICKETS || []).filter((t) => t.status === "open").length), delta: "live", up: true, icon: "headset" },
   ];
-  const bars = window.CK?.METRICS?.revenueBars || [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
+  const metricBars = window.CK?.METRICS?.revenueBarsByRange || {};
+  const bars = metricBars[range] || window.CK?.METRICS?.revenueBars || [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5];
   const recent = events.map((e) => ({
     who: e.actor_name || "System",
     what: e.body || "updated the dashboard",
@@ -128,6 +154,17 @@ function DashOverview({ siteConfig, setView }) {
     t: e.created_at ? new Date(e.created_at).toLocaleString() : "",
     hue: e.hue || 285,
   }));
+  const orderedProducts = [...allProducts]
+    .sort((a, b) => productOrder === "sales"
+      ? Number(b.sales || 0) - Number(a.sales || 0)
+      : String(a.name || "").localeCompare(String(b.name || "")))
+    .slice(0, 5);
+  const quickActions = [
+    { view: "products", icon: "key", label: "Edit products" },
+    { view: "tickets", icon: "headset", label: "Reply to tickets" },
+    { view: "appearance", icon: "sparkle", label: "Customize look" },
+    { view: "settings", icon: "gauge", label: "Site settings" },
+  ].filter((action) => canAccess(action.view));
 
   return (
     <div className="dsh-grid-12">
@@ -151,7 +188,9 @@ function DashOverview({ siteConfig, setView }) {
             <div className="dsh-card-sub">Last 12 weeks</div>
           </div>
           <div className="dsh-seg">
-            <button className="active">12w</button><button>6m</button><button>1y</button>
+            {["12w", "6m", "1y"].map((r) => (
+              <button key={r} className={range === r ? "active" : ""} onClick={() => setRange(r)}>{r}</button>
+            ))}
           </div>
         </div>
         <div className="dsh-chart">
@@ -165,18 +204,20 @@ function DashOverview({ siteConfig, setView }) {
       <div className="dsh-card" style={{ gridColumn: "span 4" }}>
         <div className="dsh-card-head"><div className="dsh-card-title">Quick actions</div></div>
         <div className="dsh-qa">
-          <button className="dsh-qa-btn" onClick={() => setView("products")}><Icon name="key" size={16} /> Edit products</button>
-          <button className="dsh-qa-btn" onClick={() => setView("appearance")}><Icon name="sparkle" size={16} /> Customize look</button>
-          <button className="dsh-qa-btn" onClick={() => setView("tickets")}><Icon name="headset" size={16} /> Reply to tickets</button>
-          <button className="dsh-qa-btn" onClick={() => setView("settings")}><Icon name="gauge" size={16} /> Site settings</button>
+          {quickActions.map((action) => (
+            <button key={action.view} className="dsh-qa-btn" onClick={() => setView(action.view)}><Icon name={action.icon} size={16} /> {action.label}</button>
+          ))}
         </div>
       </div>
 
       {/* Recent activity */}
       <div className="dsh-card" style={{ gridColumn: "span 7" }}>
-        <div className="dsh-card-head"><div className="dsh-card-title">Recent activity</div><button className="dsh-link">View all</button></div>
+        <div className="dsh-card-head">
+          <div className="dsh-card-title">Recent activity</div>
+          <button className="dsh-link" onClick={() => setShowAllActivity((v) => !v)}>{showAllActivity ? "Show less" : "View all"}</button>
+        </div>
         <div className="dsh-feed">
-          {recent.map((r, i) => (
+          {(showAllActivity ? recent : recent.slice(0, 5)).map((r, i) => (
             <div key={i} className="dsh-feed-row">
               <div className="dsh-feed-av" style={{ background: `linear-gradient(150deg, oklch(0.62 0.19 ${r.hue}), oklch(0.45 0.15 ${r.hue}))` }}>{(r.who[0] || "S").toUpperCase()}</div>
               <div className="dsh-feed-mid">
@@ -191,9 +232,21 @@ function DashOverview({ siteConfig, setView }) {
 
       {/* Top products */}
       <div className="dsh-card" style={{ gridColumn: "span 5" }}>
-        <div className="dsh-card-head"><div className="dsh-card-title">Top products</div><button className="dsh-link" onClick={() => setView("products")}>Manage</button></div>
+        <div className="dsh-card-head">
+          <div>
+            <div className="dsh-card-title">Top products</div>
+            <div className="dsh-card-sub">Ordered by {productOrder === "sales" ? "sales" : "name"}</div>
+          </div>
+          <div className="dsh-head-actions">
+            <div className="dsh-seg">
+              <button className={productOrder === "sales" ? "active" : ""} onClick={() => setProductOrder("sales")}>Sales</button>
+              <button className={productOrder === "name" ? "active" : ""} onClick={() => setProductOrder("name")}>Name</button>
+            </div>
+            <button className="dsh-link" onClick={() => setView("products")}>Manage</button>
+          </div>
+        </div>
         <div className="dsh-toplist">
-          {products.map((p, i) => (
+          {orderedProducts.map((p, i) => (
             <div key={p.id} className="dsh-top-row">
               <span className="dsh-top-rank">{i + 1}</span>
               <span className="dsh-top-name">{p.name}</span>
@@ -213,11 +266,12 @@ function DashOverview({ siteConfig, setView }) {
 function DashStyles() {
   return (
     <style>{`
-      .dsh { display: flex; min-height: 100vh; background: var(--bg); color: var(--text); }
+      .dsh { display: flex; flex-direction: column; min-height: 100vh; background: var(--bg); color: var(--text); }
+      .dsh-layout { display: flex; flex: 1; min-height: 0; }
 
       /* ---- sidebar ---- */
       .dsh-side {
-        width: 250px; flex-shrink: 0; position: sticky; top: 0; height: 100vh;
+        width: 250px; flex-shrink: 0; position: sticky; top: 70px; height: calc(100vh - 70px);
         display: flex; flex-direction: column;
         background: oklch(0.155 0.006 274);
         border-right: 1px solid var(--border-soft);
@@ -262,9 +316,10 @@ function DashStyles() {
         height: 70px; flex-shrink: 0; position: sticky; top: 0; z-index: 20;
         width: 100%; box-sizing: border-box;
         display: flex; align-items: center; justify-content: space-between; gap: 20px;
-        padding: 0 30px; border-bottom: 1px solid var(--border-soft);
+        padding: 0 24px; border-bottom: 1px solid var(--border-soft);
         background: oklch(0.135 0.006 274 / 0.85); backdrop-filter: blur(14px);
       }
+      .dsh-top-center { flex: 1; min-width: 0; }
       .dsh-top-right { margin-left: auto; }
       .dsh-top-crumb { font-family: var(--mono); font-size: 11px; color: var(--text-4); letter-spacing: 0.04em; }
       .dsh-top-title { font-size: 21px; font-weight: 700; letter-spacing: -0.03em; margin-top: 2px; }
@@ -298,6 +353,7 @@ function DashStyles() {
       .dsh-card-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
       .dsh-link { font-size: 12.5px; color: var(--text-3); font-weight: 500; transition: color 0.15s; }
       .dsh-link:hover { color: var(--accent-hi); }
+      .dsh-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
       /* ---- KPI ---- */
       .dsh-kpi { display: flex; flex-direction: column; gap: 0; }
@@ -378,6 +434,10 @@ function DashStyles() {
       }
       @media (max-width: 760px) {
         .dsh-side { display: none; }
+        .dsh-top { gap: 12px; padding: 0 16px; }
+        .dsh-brand-word, .dsh-brand-tag, .dsh-admin-meta { display: none; }
+        .dsh-top-title { font-size: 18px; }
+        .dsh-body { padding: 20px 16px 48px; }
         .dsh-grid-12 > .dsh-card { grid-column: span 12 !important; }
         .dsh-search { display: none; }
       }
@@ -389,12 +449,12 @@ function DashStyles() {
 function getDefaultConfig() {
   return {
     colors: {
-      accent: "#7c3aed", accentBright: "#b794f6", accentDim: "#5b21b6",
-      bg: "#1a1a1a", surface: "#222127", surface2: "#2c2b33", border: "#3a3942",
+      accent: "#0ea5e9", accentBright: "#7dd3fc", accentDim: "#0369a1",
+      bg: "#0c1620", surface: "#13212e", surface2: "#1b2c3c", border: "#29465d",
       text: "#f5f5f7", textSecondary: "#b3b2bd", textTertiary: "#76757f",
       success: "#34d399", warning: "#fbbf24", danger: "#f87171",
     },
-    typography: { fontFamily: "Geist, system-ui, sans-serif", headingSize: 36, bodySize: 15, letterSpacing: -0.01, lineHeight: 1.55, fontWeight: "400", radius: 14 },
+    typography: { fontFamily: "Geist, system-ui, sans-serif", headingSize: 40, bodySize: 15, letterSpacing: 0, lineHeight: 1.55, fontWeight: "400", radius: 14 },
     siteText: {
       heroTitle: "Premium Roblox keys, delivered instantly.",
       heroSubtitle: "Top-tier executors and key systems with live status on every product.",
@@ -405,7 +465,7 @@ function getDefaultConfig() {
     },
     background: {
       type: "gradient",                 // solid | gradient | radial | conic | mesh | animated | image
-      color1: "#161519", color2: "#1f1e24", color3: "#2a1840",
+      color1: "#0c1620", color2: "#0e3a5f", color3: "#0891b2",
       gradientAngle: 180,
       radialPos: "top",                 // top | center | bottom | left | right
       animatedSpeed: 12,                // seconds per cycle

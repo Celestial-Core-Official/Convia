@@ -4,6 +4,16 @@ import {
   Shield, Zap, User, Plus, Minus, ListFilter, LayoutGrid, Clock, Download, KeyRound,
   RefreshCw, Copy, Headphones, Sparkles, Layers, LogOut, Wallet, History, Gauge,
 } from 'lucide-react';
+import {
+  BASE_CURRENCY,
+  CURRENCY_OPTIONS,
+  convertUsdPrice,
+  currencySymbol as currencySymbolForCode,
+  formatConvertedPrice,
+  normalizeCurrencyCode,
+  rateForCurrency,
+} from "../lib/currency-model.js";
+import { productStatusView } from "../lib/status-model.js";
 
 /* CheapKeyz - shared components */
 const { useState, useEffect, useRef } = React;
@@ -121,16 +131,195 @@ function LogoMark({ size = 30 }) {
 }
 
 function Logo({ size = 30, word = true, onClick }) {
+  const name = storeName();
+  const cheapKeyz = /^cheapkeyz$/i.test(name.replace(/\s+/g, ""));
   return (
     <div className="brandmark" onClick={onClick} style={{ cursor: onClick ? "pointer" : "default" }}>
       <LogoMark size={size} />
-      {word && <span className="brand-word"><b>Cheap</b><span>Keyz</span></span>}
+      {word && (
+        <span className="brand-word">
+          {cheapKeyz ? <><b>Cheap</b><span>Keyz</span></> : <b>{name}</b>}
+        </span>
+      )}
     </div>
   );
 }
 
 function Sparkle({ size = 16, color = "var(--text-3)", style }) {
   return <Sparkles size={size} color={color} fill={color} style={{ display: "inline-block", verticalAlign: "middle", ...style }} />;
+}
+
+function storeGeneral() {
+  return window.CK?.SETTINGS?.general || {};
+}
+
+function storeName() {
+  return storeGeneral().storeName || "CheapKeyz";
+}
+
+function storeTagline(fallback = "") {
+  return storeGeneral().tagline || fallback;
+}
+
+function supportEmail() {
+  return storeGeneral().supportEmail || "";
+}
+
+function supportHref() {
+  const email = supportEmail();
+  if (email) return `mailto:${email}`;
+  return window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/cheapkeyz";
+}
+
+function currencySymbol() {
+  const currency = storeGeneral().currency || "USD ($)";
+  const match = String(currency).match(/\(([^)]+)\)/);
+  if (match?.[1]) return match[1];
+  if (/eur/i.test(currency)) return "€";
+  if (/gbp/i.test(currency)) return "£";
+  return "$";
+}
+
+function formatPrice(value) {
+  return `${currencySymbol()}${Number(value || 0).toFixed(2)}`;
+}
+
+const CURRENCY_EVENT = "cheapkeyz:currency";
+const CURRENCY_PREF_KEY = "ck:currency";
+const CURRENCY_RATE_KEY = "ck:currency-rates:v1";
+const RATE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+function readCurrencyCache() {
+  try {
+    const data = JSON.parse(localStorage.getItem(CURRENCY_RATE_KEY) || "{}");
+    return data && typeof data === "object" ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeCurrencyCache(cache) {
+  try {
+    localStorage.setItem(CURRENCY_RATE_KEY, JSON.stringify(cache));
+  } catch {
+    /* localStorage is best-effort */
+  }
+}
+
+function currencyState() {
+  if (window.CK_CURRENCY) return window.CK_CURRENCY;
+  let code = normalizeCurrencyCode(window.CK?.SETTINGS?.general?.currency);
+  try {
+    code = normalizeCurrencyCode(localStorage.getItem(CURRENCY_PREF_KEY) || code);
+  } catch {
+    /* localStorage can be blocked */
+  }
+  window.CK_CURRENCY = { code, rates: { [BASE_CURRENCY]: 1 }, loading: false, error: null, date: "" };
+  return window.CK_CURRENCY;
+}
+
+function emitCurrencyState(next) {
+  window.CK_CURRENCY = { ...currencyState(), ...next };
+  window.dispatchEvent(new CustomEvent(CURRENCY_EVENT, { detail: window.CK_CURRENCY }));
+  return window.CK_CURRENCY;
+}
+
+async function loadCurrencyRate(code) {
+  const normalized = normalizeCurrencyCode(code);
+  if (normalized === BASE_CURRENCY) {
+    emitCurrencyState({ code: normalized, rates: { ...currencyState().rates, [BASE_CURRENCY]: 1 }, loading: false, error: null });
+    return;
+  }
+
+  const cached = readCurrencyCache()[normalized];
+  if (cached?.rate && Date.now() - Number(cached.fetchedAt || 0) < RATE_MAX_AGE_MS) {
+    emitCurrencyState({
+      code: normalized,
+      rates: { ...currencyState().rates, [normalized]: cached.rate },
+      loading: false,
+      error: null,
+      date: cached.date || "",
+    });
+    return;
+  }
+
+  emitCurrencyState({ code: normalized, loading: true, error: null });
+  try {
+    const res = await fetch(`/api/currency?to=${encodeURIComponent(normalized)}`, { headers: { accept: "application/json" } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Currency ${res.status}`);
+    const rate = Number(data.rate);
+    if (!Number.isFinite(rate) || rate <= 0) throw new Error("Currency feed returned an invalid rate.");
+    const cache = readCurrencyCache();
+    cache[normalized] = { rate, date: data.date || "", fetchedAt: Date.now() };
+    writeCurrencyCache(cache);
+    emitCurrencyState({
+      code: normalized,
+      rates: { ...currencyState().rates, [normalized]: rate },
+      loading: false,
+      error: null,
+      date: data.date || "",
+    });
+  } catch (error) {
+    emitCurrencyState({ code: normalized, loading: false, error: error?.message || "Could not load rate" });
+  }
+}
+
+function setCurrencyPreference(code) {
+  const normalized = normalizeCurrencyCode(code);
+  try {
+    localStorage.setItem(CURRENCY_PREF_KEY, normalized);
+  } catch {
+    /* localStorage is best-effort */
+  }
+  emitCurrencyState({ code: normalized });
+  loadCurrencyRate(normalized);
+}
+
+function useCurrencyState() {
+  const [state, setState] = React.useState(currencyState);
+  React.useEffect(() => {
+    const onCurrency = () => setState(currencyState());
+    window.addEventListener(CURRENCY_EVENT, onCurrency);
+    loadCurrencyRate(currencyState().code);
+    return () => window.removeEventListener(CURRENCY_EVENT, onCurrency);
+  }, []);
+  return state;
+}
+
+currencySymbol = function currencySymbol() {
+  return currencySymbolForCode(currencyState().code);
+};
+
+formatPrice = function formatPrice(value) {
+  const state = currencyState();
+  const code = normalizeCurrencyCode(state.code);
+  const converted = convertUsdPrice(value, rateForCurrency(state.rates, code));
+  return formatConvertedPrice(converted, code);
+};
+
+function CurrencySelect() {
+  const state = useCurrencyState();
+  return (
+    <label className="ck-currency" title={state.error || (state.date ? `Rate date ${state.date}` : "Display currency")}>
+      <span className="ck-currency-symbol">{currencySymbolForCode(state.code)}</span>
+      <select
+        aria-label="Display currency"
+        value={normalizeCurrencyCode(state.code)}
+        onChange={(event) => setCurrencyPreference(event.target.value)}
+      >
+        {CURRENCY_OPTIONS.map((currency) => (
+          <option key={currency.code} value={currency.code}>{currency.code}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function productPlatformLabel(product = {}) {
+  const platforms = Array.isArray(product.platform) ? product.platform.filter(Boolean) : [];
+  if (product.arch === "Universal" || platforms.includes("Universal") || platforms.length >= 4) return "Universal";
+  return platforms.length ? platforms.join(" · ") : "Universal";
 }
 
 /* ----------------------------------------------------------------
@@ -145,7 +334,11 @@ function Stars({ value, size = 13 }) {
   );
 }
 
-function StatusBadge({ status, label }) {
+function StatusBadge({ status, label, color }) {
+  if (status === "none" || !label) return null;
+  if (status === "custom" && color) {
+    return <span className="status" style={{ color, background: `${color}24`, borderColor: `${color}66` }}><span className="dot" style={{ background: color }} />{label}</span>;
+  }
   const cls = status === "ok" ? "ok" : status === "warn" ? "warn" : "down";
   return <span className={`status ${cls}`}><span className="dot" />{label}</span>;
 }
@@ -155,7 +348,7 @@ function Price({ value, from, size = 28 }) {
     <span className="row" style={{ alignItems: "baseline", gap: 6 }}>
       {from && <span className="mono faint" style={{ fontSize: 11.5 }}>FROM</span>}
       <span className="mono" style={{ fontSize: size, fontWeight: 600, letterSpacing: "-0.02em", color: "var(--text)" }}>
-        ${value.toFixed(2)}
+        {formatPrice(value)}
       </span>
     </span>
   );
@@ -166,6 +359,7 @@ function Price({ value, from, size = 28 }) {
 ---------------------------------------------------------------- */
 function ProductCard({ p, onOpen, index = 0 }) {
   const [hover, setHover] = useState(false);
+  const statusView = productStatusView(p, window.CK_STATUS_EXPLOITS || []);
   return (
     <div
       className="card"
@@ -235,7 +429,7 @@ function ProductCard({ p, onOpen, index = 0 }) {
       <div style={{ padding: "16px 18px 18px", display: "flex", flexDirection: "column", gap: 11, flex: 1 }}>
         <div>
           <div style={{ fontWeight: 650, fontSize: 16, letterSpacing: "-0.025em", marginBottom: 5 }}>{p.name}</div>
-          <StatusBadge status={p.status} label={p.statusLabel} />
+          {statusView.status !== "none" && <StatusBadge status={statusView.status} label={statusView.label} color={statusView.color} />}
         </div>
 
         <p className="muted" style={{
@@ -246,8 +440,7 @@ function ProductCard({ p, onOpen, index = 0 }) {
         </p>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 2 }}>
-          <span className="spec-pill"><Icon name="layers" size={12} />{p.platform.join(" · ")}</span>
-          <span className="spec-pill"><Icon name="gauge" size={12} />{p.arch}</span>
+          <span className="spec-pill"><Icon name="layers" size={12} />{productPlatformLabel(p)}</span>
         </div>
 
         <hr className="hr" style={{ marginTop: "auto" }} />
@@ -342,6 +535,7 @@ function Nav({ path, go }) {
         </div>
 
         <div className="row ck-nav-actions" style={{ gap: 8 }}>
+          <CurrencySelect />
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => go("account")}
@@ -351,7 +545,7 @@ function Nav({ path, go }) {
             <Icon name="user" size={17} />
           </button>
           <a
-            href="https://discord.gg/cheapkeyz"
+            href={supportHref()}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-primary btn-sm"
@@ -369,6 +563,9 @@ function Nav({ path, go }) {
    Footer
 ---------------------------------------------------------------- */
 function Footer({ go, openDashboard }) {
+  const name = storeName();
+  const tagline = storeTagline("Premium Roblox executors and keys. Instant delivery, live status on every product, and support that actually replies.");
+  const email = supportEmail();
   const cols = [
     { h: "Products", items: [
       { label: "Executors", action: () => go("shop") },
@@ -378,10 +575,10 @@ function Footer({ go, openDashboard }) {
     ]},
     { h: "Company", items: [
       { label: "Status Page", action: () => go("status") },
-      { label: "Discord", href: "https://discord.gg/cheapkeyz" },
+      { label: "Discord", href: window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/cheapkeyz" },
     ]},
     { h: "Support", items: [
-      { label: "Help Center", href: "https://discord.gg/cheapkeyz" },
+      { label: email || "Help Center", href: supportHref() },
     ]},
     { h: "Legal", items: [
       { label: "Terms of Service", action: () => go("tos") },
@@ -403,7 +600,7 @@ function Footer({ go, openDashboard }) {
           <div>
             <Logo onClick={() => go("home")} />
             <p className="muted" style={{ fontSize: 13, lineHeight: 1.65, marginTop: 16, maxWidth: 260 }}>
-              Premium Roblox executors and keys. Instant delivery, live status on every product, and support that actually replies.
+              {tagline}
             </p>
           </div>
 
@@ -441,7 +638,7 @@ function Footer({ go, openDashboard }) {
 
         <div className="row between" style={{ flexWrap: "wrap", gap: 14 }}>
           <span className="mono" style={{ fontSize: 11.5, color: "var(--text-4)" }}>
-            © 2026 CheapKeyz. All rights reserved.
+            © 2026 {name}. All rights reserved.
           </span>
           <div className="row" style={{ gap: 6, alignItems: "center" }}>
             <span className="mono" style={{ fontSize: 10, color: "var(--text-4)", letterSpacing: "0.1em", textTransform: "uppercase", marginRight: 2 }}>Dev</span>
@@ -477,4 +674,8 @@ function SaveIndicator({ state }) {
   return <span className="status ok"><span className="dot" />Saved</span>;
 }
 
-Object.assign(window, { Icon, LogoMark, Logo, Sparkle, Stars, StatusBadge, SaveIndicator, Price, ProductCard, Nav, Footer, prefersStill, useInView, Reveal, RevealStagger });
+Object.assign(window, {
+  Icon, LogoMark, Logo, Sparkle, Stars, StatusBadge, SaveIndicator, Price, ProductCard, Nav, Footer,
+  prefersStill, useInView, Reveal, RevealStagger,
+  storeName, storeTagline, supportEmail, supportHref, currencySymbol, formatPrice, productPlatformLabel,
+});

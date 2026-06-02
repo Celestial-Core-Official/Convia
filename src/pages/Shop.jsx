@@ -1,15 +1,19 @@
 ﻿import React from 'react';
 
+import { productStatusView } from "../lib/status-model.js";
+
 /* CheapKeyz - Shop screen (filtering + search) */
 function Shop({ go, openProduct }) {
   const { PRODUCTS, CATEGORIES } = window.CK;
+  const siteText = window.CK?.APPEARANCE?.siteText || {};
+  const products = (PRODUCTS || []).filter((p) => p.visible !== false);
   const [cat, setCat] = React.useState("All");
   const [plat, setPlat] = React.useState("All");
   const [stat, setStat] = React.useState("All");
   const [sort, setSort] = React.useState("popular");
   const [q, setQ] = React.useState("");
 
-  const platforms = ["All", "Windows", "macOS", "Android", "iOS"];
+  const platforms = ["All", "Universal", "Windows", "macOS", "Android", "iOS"];
   const statuses = [
   { id: "All", label: "Any status" },
   { id: "ok", label: "Undetected" },
@@ -23,10 +27,11 @@ function Shop({ go, openProduct }) {
   { id: "rating", label: "Top rated" }];
 
 
-  let list = PRODUCTS.filter((p) =>
+  const statusExploits = window.CK_STATUS_EXPLOITS || [];
+  let list = products.filter((p) =>
   (cat === "All" || p.category === cat) && (
-  plat === "All" || p.platform.includes(plat)) && (
-  stat === "All" || p.status === stat) && (
+  plat === "All" || productPlatformLabel(p) === "Universal" || (p.platform || []).includes(plat)) && (
+  stat === "All" || productStatusView(p, statusExploits).status === stat) && (
   q === "" || (p.name + p.tagline + p.tier).toLowerCase().includes(q.toLowerCase()))
   );
   list = [...list].sort((a, b) => {
@@ -67,10 +72,10 @@ function Shop({ go, openProduct }) {
         <div className="grid-lines" style={{ position: "absolute", inset: 0, maskImage: "radial-gradient(100% 100% at 50% -20%, #000, transparent 70%)", WebkitMaskImage: "radial-gradient(100% 100% at 50% -20%, #000, transparent 70%)" }} />
         <div className="container" style={{ position: "relative", padding: "54px 28px 38px" }}>
           <Reveal>
-            <div className="eyebrow" style={{ marginBottom: 12 }}>Shop · {PRODUCTS.length} products</div>
-            <h1 className="display" style={{ fontSize: 40 }}>Every key, one shop.</h1>
+            <div className="eyebrow" style={{ marginBottom: 12 }}>Shop · {products.length} products</div>
+            <h1 className="display" style={{ fontSize: "var(--ck-heading-size)" }}>{siteText.shopTitle || "Every key, one shop."}</h1>
             <p className="muted" style={{ fontSize: 16, marginTop: 12, maxWidth: 560 }}>
-              Filter by platform and live status, sort by price, and grab the exact key you need.
+              {siteText.shopSubtitle || "Filter by platform and live status, sort by price, and grab the exact key you need."}
             </p>
           </Reveal>
         </div>
@@ -86,7 +91,7 @@ function Shop({ go, openProduct }) {
           <FilterGroup title="Category">
             {CATEGORIES.map((c) =>
             <Opt key={c.id} active={cat === c.id} onClick={() => setCat(c.id)}
-            count={c.id === "All" ? PRODUCTS.length : PRODUCTS.filter((p) => p.category === c.id).length}>
+            count={c.id === "All" ? products.length : products.filter((p) => p.category === c.id).length}>
                 {c.label}
               </Opt>
             )}
