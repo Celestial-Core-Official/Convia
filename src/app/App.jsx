@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation, useParams } from 'react-router-dom';
-import { accountRouteMode, dashboardRouteMode } from "./auth-model.js";
+import { accountRouteMode, dashboardRouteMode, privateStoreRouteStatus } from "./auth-model.js";
 import { supabase } from "../lib/supabase";
 
 const APPEARANCE_EVENT = "cheapkeyz:appearance";
@@ -307,6 +307,7 @@ function AppShell() {
   // We paint instantly from cache; revalidating only gates private routes while
   // the fresh auth-scoped store is in flight.
   const [revalidating, setRevalidating] = React.useState(true);
+  const [hasLoadedStore, setHasLoadedStore] = React.useState(false);
   const [, setStoreRevision] = React.useState(0);
   const [appearance, setAppearance] = React.useState(() => mergeAppearanceConfig(window.CK?.APPEARANCE));
   const scrollRef = React.useRef(null);
@@ -327,6 +328,7 @@ function AppShell() {
     } finally {
       if (storeRequestRef.current !== requestId) return;
       applyFreshStore();
+      setHasLoadedStore(true);
       setRevalidating(false);
     }
   }, [applyFreshStore]);
@@ -353,6 +355,7 @@ function AppShell() {
       } finally {
         if (!live) return;
         applyFreshStore();
+        setHasLoadedStore(true);
         setRevalidating(false);
       }
     })();
@@ -447,7 +450,7 @@ function AppShell() {
 
   const showChrome = !isDashboard && !maintenance;
   const isLoggedIn = authStatus === "signed_in";
-  const storeStatus = revalidating ? "loading" : "ready";
+  const storeStatus = privateStoreRouteStatus({ revalidating, hasLoadedStore });
   const accountMode = accountRouteMode({ authStatus, storeStatus });
   const dashboardMode = dashboardRouteMode({ authStatus, storeStatus, isAdmin });
 

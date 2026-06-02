@@ -5,8 +5,13 @@ export function accountRouteMode({ authStatus, storeStatus }) {
   return "login";
 }
 
+export function privateStoreRouteStatus({ revalidating, hasLoadedStore }) {
+  return revalidating && !hasLoadedStore ? "loading" : "ready";
+}
+
 export function dashboardRouteMode({ authStatus, storeStatus, isAdmin }) {
   if (authStatus === "checking") return "checking";
+  if (isAdmin) return "dashboard";
   if (authStatus === "signed_in" && storeStatus === "loading") return "checking";
-  return isAdmin ? "dashboard" : "not_found";
+  return "not_found";
 }
