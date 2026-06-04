@@ -6,7 +6,7 @@ import {
 } from "./payments-model.js";
 import { normalizeProductsForStore } from "./product-model.js";
 
-export type CheapKeyzStore = {
+export type ConviaStore = {
   IS_ADMIN?: boolean;
   PRODUCTS: any[];
   CATEGORIES: any[];
@@ -21,14 +21,14 @@ export type CheapKeyzStore = {
   ADMINS?: any[];
 };
 
-export const emptyStore = (): CheapKeyzStore => ({
+export const emptyStore = (): ConviaStore => ({
   IS_ADMIN: false,
   PRODUCTS: [],
   CATEGORIES: [{ id: "All", label: "All Products" }],
   PAYMENTS: [],
   FAQ: [],
   SETTINGS: {
-    general: { storeName: "CheapKeyz", tagline: "", supportEmail: "" },
+    general: { storeName: "Convia", tagline: "", supportEmail: "" },
     store: { maintenance: false, showStock: false, showStatus: true },
     payments: normalizePaymentSettings(),
     discord: { invite: "" },
@@ -80,7 +80,7 @@ async function apiJson(path: string, init: RequestInit = {}) {
 const CK_CACHE_KEY = "ck:store:v1";
 const PUBLIC_SLICE = ["PRODUCTS", "CATEGORIES", "PAYMENTS", "FAQ", "SETTINGS", "APPEARANCE", "INCIDENTS"] as const;
 
-function writeCache(store: CheapKeyzStore) {
+function writeCache(store: ConviaStore) {
   try {
     const slice: Record<string, unknown> = {};
     for (const k of PUBLIC_SLICE) slice[k] = (store as any)[k];
@@ -100,7 +100,7 @@ function hydrateFromCache() {
   }
 }
 
-function normalizeStore(store: Partial<CheapKeyzStore> = {}) {
+function normalizeStore(store: Partial<ConviaStore> = {}) {
   const defaults = emptyStore();
   const merged = { ...defaults, ...store };
   const rawSettings = { ...defaults.SETTINGS, ...(merged.SETTINGS || {}) };
@@ -117,13 +117,13 @@ function normalizeStore(store: Partial<CheapKeyzStore> = {}) {
   return merged;
 }
 
-function applyStore(store: CheapKeyzStore) {
+function applyStore(store: ConviaStore) {
   window.CK = normalizeStore(store);
   writeCache(window.CK);
   return window.CK;
 }
 
-export async function loadCheapKeyzStore(): Promise<CheapKeyzStore> {
+export async function loadConviaStore(): Promise<ConviaStore> {
   try {
     const data = await apiJson("/api/dashboard");
     // Only adopt a well-formed store. A malformed/non-JSON 200 (e.g. an SPA
@@ -173,7 +173,7 @@ export async function saveSiteSettings(settings: any, appearance?: any) {
       applyStore(data.store);
       const savedAppearance = data.store.APPEARANCE;
       if (savedAppearance) {
-        window.dispatchEvent(new CustomEvent("cheapkeyz:appearance", { detail: savedAppearance }));
+        window.dispatchEvent(new CustomEvent("Convia:appearance", { detail: savedAppearance }));
       }
     }
     return { error: null };
@@ -195,7 +195,7 @@ export async function saveAppearance(appearance: any) {
     });
     if (data.store) {
       applyStore(data.store);
-      window.dispatchEvent(new CustomEvent("cheapkeyz:appearance", { detail: data.store.APPEARANCE }));
+      window.dispatchEvent(new CustomEvent("Convia:appearance", { detail: data.store.APPEARANCE }));
     }
     return { error: null };
   } catch (error) {
@@ -296,9 +296,9 @@ export async function setTicketStatus(ticketId: number | string, status: "open" 
 
 declare global {
   interface Window {
-    CK: CheapKeyzStore;
+    CK: ConviaStore;
     CKData: {
-      loadCheapKeyzStore: typeof loadCheapKeyzStore;
+      loadConviaStore: typeof loadConviaStore;
       bootstrapFirstOwner: typeof bootstrapFirstOwner;
       saveSiteSettings: typeof saveSiteSettings;
       saveAppearance: typeof saveAppearance;
@@ -315,7 +315,7 @@ declare global {
 window.CK = window.CK || emptyStore();
 hydrateFromCache(); // paint last-known storefront + theme on first render
 window.CKData = {
-  loadCheapKeyzStore,
+  loadConviaStore,
   bootstrapFirstOwner,
   saveSiteSettings,
   saveAppearance,

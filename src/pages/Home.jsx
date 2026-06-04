@@ -1,6 +1,6 @@
 import React from 'react';
 
-/* CheapKeyz - Home page */
+/* Convia - Home page */
 function Home({ go, openProduct }) {
   const { PRODUCTS, PAYMENTS, FAQ } = window.CK;
   const siteText = window.CK?.APPEARANCE?.siteText || {};
@@ -202,7 +202,7 @@ function Home({ go, openProduct }) {
                 Still unsure? Our Discord is staffed around the clock and someone will reply in minutes.
               </p>
               <a
-                href="https://discord.gg/cheapkeyz"
+                href="https://discord.gg/Convia"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-ghost"
@@ -266,13 +266,13 @@ function HeroPanel({ openProduct }) {
           <span style={{ width: 9, height: 9, borderRadius: 50, background: "var(--warn)", opacity: 0.7 }} />
           <span style={{ width: 9, height: 9, borderRadius: 50, background: "var(--ok)", opacity: 0.7 }} />
         </div>
-        <span className="mono" style={{ fontSize: 11.5, color: "var(--text-3)" }}>cheapkeyz · loader</span>
+        <span className="mono" style={{ fontSize: 11.5, color: "var(--text-3)" }}>Convia · loader</span>
         <LogoMark size={18} />
       </div>
 
       <div style={{ padding: 22 }}>
         <div className="mono" style={{ fontSize: 12.5, lineHeight: 2, color: "var(--text-3)" }}>
-          <div><span style={{ color: "var(--accent-hi)" }}>›</span> connecting to cheapkeyz…</div>
+          <div><span style={{ color: "var(--accent-hi)" }}>›</span> connecting to Convia…</div>
           <div><span style={{ color: "var(--ok)" }}>✓</span> payment confirmed · <span style={{ color: "var(--text-2)" }}>Velocity · 1 Month</span></div>
           <div><span style={{ color: "var(--ok)" }}>✓</span> key generated · <span style={{ color: "var(--text-2)" }}>ready to use</span></div>
         </div>

@@ -15,7 +15,7 @@ import {
 } from "../lib/currency-model.js";
 import { productStatusView } from "../lib/status-model.js";
 
-/* CheapKeyz - shared components */
+/* Convia - shared components */
 const { useState, useEffect, useRef } = React;
 
 /* ----------------------------------------------------------------
@@ -125,20 +125,20 @@ const LOGO_SRC = "/logo.png";
 
 function LogoMark({ size = 30 }) {
   return (
-    <img src={LOGO_SRC} alt="CheapKeyz" width={size} height={size}
+    <img src={LOGO_SRC} alt="Convia" width={size} height={size}
       style={{ display: "block", objectFit: "contain", borderRadius: "var(--r-xs)", flexShrink: 0 }} />
   );
 }
 
 function Logo({ size = 30, word = true, onClick }) {
   const name = storeName();
-  const cheapKeyz = /^cheapkeyz$/i.test(name.replace(/\s+/g, ""));
+  const Convia = /^Convia$/i.test(name.replace(/\s+/g, ""));
   return (
     <div className="brandmark" onClick={onClick} style={{ cursor: onClick ? "pointer" : "default" }}>
       <LogoMark size={size} />
       {word && (
         <span className="brand-word">
-          {cheapKeyz ? <><b>Cheap</b><span>Keyz</span></> : <b>{name}</b>}
+          {Convia ? <><b>Cheap</b><span>Keyz</span></> : <b>{name}</b>}
         </span>
       )}
     </div>
@@ -154,7 +154,7 @@ function storeGeneral() {
 }
 
 function storeName() {
-  return storeGeneral().storeName || "CheapKeyz";
+  return storeGeneral().storeName || "Convia";
 }
 
 function storeTagline(fallback = "") {
@@ -168,7 +168,7 @@ function supportEmail() {
 function supportHref() {
   const email = supportEmail();
   if (email) return `mailto:${email}`;
-  return window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/cheapkeyz";
+  return window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/Convia";
 }
 
 function currencySymbol() {
@@ -184,7 +184,7 @@ function formatPrice(value) {
   return `${currencySymbol()}${Number(value || 0).toFixed(2)}`;
 }
 
-const CURRENCY_EVENT = "cheapkeyz:currency";
+const CURRENCY_EVENT = "Convia:currency";
 const CURRENCY_PREF_KEY = "ck:currency";
 const CURRENCY_RATE_KEY = "ck:currency-rates:v1";
 const RATE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
@@ -575,7 +575,7 @@ function Footer({ go, openDashboard }) {
     ]},
     { h: "Company", items: [
       { label: "Status Page", action: () => go("status") },
-      { label: "Discord", href: window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/cheapkeyz" },
+      { label: "Discord", href: window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/Convia" },
     ]},
     { h: "Support", items: [
       { label: email || "Help Center", href: supportHref() },

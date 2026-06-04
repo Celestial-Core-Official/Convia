@@ -20,7 +20,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const upstream = await fetch(`https://api.frankfurter.dev/v1/latest?base=${BASE}&symbols=${to}`, {
-      headers: { accept: "application/json", "user-agent": "CheapKeyz/1.0" },
+      headers: { accept: "application/json", "user-agent": "Convia/1.0" },
     });
     const data: any = await upstream.json().catch(() => ({}));
     const rate = Number(data?.rates?.[to]);

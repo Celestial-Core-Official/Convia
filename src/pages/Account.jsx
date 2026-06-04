@@ -1,8 +1,8 @@
 import React from 'react';
 
-/* CheapKeyz - Account (public customer dashboard)
+/* Convia - Account (public customer dashboard)
    Signed-in customer hub for licenses, purchase history, tickets, and profile
-   settings. Private data comes from the auth-scoped CheapKeyz store.
+   settings. Private data comes from the auth-scoped Convia store.
 */
 
 function Account({ go, isLoggedIn, accountLoading = false, loginWithDiscord, logout }) {
@@ -31,10 +31,10 @@ function Account({ go, isLoggedIn, accountLoading = false, loginWithDiscord, log
   const supportProducts = (window.CK?.PRODUCTS || []).filter((p) => p.visible !== false);
 
   React.useEffect(() => {
-    if (!isLoggedIn || !window.CKData?.loadCheapKeyzStore) return;
+    if (!isLoggedIn || !window.CKData?.loadConviaStore) return;
     let live = true;
     const tick = async () => {
-      await window.CKData.loadCheapKeyzStore();
+      await window.CKData.loadConviaStore();
       if (live) syncSupport();
     };
     const id = window.setInterval(tick, 3000);

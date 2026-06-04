@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz - Privacy Policy */
+/* Convia - Privacy Policy */
 function PrivacyPolicy({ go }) {
   return (
     <div className="fade-in">

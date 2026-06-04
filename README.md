@@ -1,6 +1,6 @@
-# CheapKeyz V2
+# Convia
 
-CheapKeyz V2 is a Vite + React + Supabase + Vercel app. It was ported from the original CheapKeyz zip while preserving the existing visuals and interactions, then reorganized into a normal React project structure.
+Convia is a Vite + React + Supabase + Vercel app. It was ported from the original Convia zip while preserving the existing visuals and interactions, then reorganized into a normal React project structure.
 
 ## Stack
 
@@ -19,7 +19,7 @@ src/
   dashboard/            Admin dashboard shell
     sections/           Products, tickets, appearance, settings
   data/                 Browser bootstrap defaults
-  lib/                  Supabase client and CheapKeyz data mappers
+  lib/                  Supabase client and Convia data mappers
   pages/                Public/customer pages
     legal/              Terms and privacy pages
     system/             Maintenance and 404 pages
@@ -78,7 +78,7 @@ Use `npm run dev` for frontend-only work. Use `npm run dev:vercel` when you need
 
 ## Data Flow
 
-`src/lib/cheapkeyz-data.ts` calls `/api/store` and normalizes the response into the existing `window.CK` shape used by the ported UI. The app waits for that load in `src/app/App.jsx` before rendering pages.
+`src/lib/Convia-data.ts` calls `/api/store` and normalizes the response into the existing `window.CK` shape used by the ported UI. The app waits for that load in `src/app/App.jsx` before rendering pages.
 
 Dashboard product and settings edits call `/api/admin`, which uses the Supabase service role key server-side. Writes require a logged-in Supabase user that exists in `admin_members`.
 
@@ -90,6 +90,6 @@ The app is configured for Vercel with `vercel.json`. Set the same Supabase envir
 
 ## Notes
 
-- The visual design is intentionally preserved from the original CheapKeyz file.
+- The visual design is intentionally preserved from the original Convia file.
 - The current router is app-state/hash/path based, not React Router.
 - Empty Supabase tables render as empty dynamic states instead of falling back to mock products.

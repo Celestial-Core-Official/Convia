@@ -84,7 +84,7 @@ export const emptyStore = (): any => ({
   PAYMENTS: [],
   FAQ: [],
   SETTINGS: {
-    general: { storeName: "CheapKeyz", tagline: "", supportEmail: "" },
+    general: { storeName: "Convia", tagline: "", supportEmail: "" },
     store: { maintenance: false, showStock: false, showStatus: true },
     payments: normalizePaymentSettings(),
     discord: { invite: "" },

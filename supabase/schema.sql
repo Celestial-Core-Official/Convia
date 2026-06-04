@@ -397,9 +397,9 @@ create trigger on_auth_user_created
 insert into public.site_settings (id, general, store, discord, payments, appearance)
 values (
   true,
-  '{"storeName":"CheapKeyz","tagline":"Premium Roblox Keys","supportEmail":"support@cheapkeyz.gg","faq":[]}'::jsonb,
+  '{"storeName":"Convia","tagline":"Premium Roblox Keys","supportEmail":"support@Convia.gg","faq":[]}'::jsonb,
   '{"maintenance":false,"showStock":false,"showStatus":true}'::jsonb,
-  '{"invite":"https://discord.gg/cheapkeyz"}'::jsonb,
+  '{"invite":"https://discord.gg/Convia"}'::jsonb,
   '[{"name":"Card","enabled":true},{"name":"PayPal","enabled":true},{"name":"Crypto","enabled":true},{"name":"Apple Pay","enabled":true},{"name":"Google Pay","enabled":false},{"name":"CashApp","enabled":true},{"name":"Robux","enabled":true}]'::jsonb,
   '{}'::jsonb
 )

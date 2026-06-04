@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz - Admin · Appearance
+/* Convia - Admin · Appearance
    Customize colors, typography, site copy, background & effects.
    Reads/writes siteConfig (passed from AdminDashboard). Live mini-preview.
 */

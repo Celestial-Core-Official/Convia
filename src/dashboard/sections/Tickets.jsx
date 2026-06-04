@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz - Admin · Support tickets
+/* Convia - Admin · Support tickets
    Two-pane inbox: ticket list + conversation thread with reply box.
    Live ticket data, fully interactive (status changes, replies append locally).
 */
@@ -33,8 +33,8 @@ function DashTickets() {
 
   React.useEffect(() => {
     const refresh = async () => {
-      if (busy || !window.CKData?.loadCheapKeyzStore) return;
-      await window.CKData.loadCheapKeyzStore();
+      if (busy || !window.CKData?.loadConviaStore) return;
+      await window.CKData.loadConviaStore();
       syncTickets();
     };
     const id = window.setInterval(refresh, 3000);

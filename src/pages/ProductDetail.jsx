@@ -3,7 +3,7 @@
 import { checkoutUrlForProduct } from "../lib/product-model.js";
 import { productPlatformLabel, productStatusView } from "../lib/status-model.js";
 
-/* CheapKeyz - Product detail screen */
+/* Convia - Product detail screen */
 function ProductDetail({ product, go, openProduct }) {
   const { PRODUCTS } = window.CK;
   const p = product;

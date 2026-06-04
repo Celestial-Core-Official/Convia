@@ -2,7 +2,7 @@
 
 import { normalizeProductCheckout } from "../../lib/product-model.js";
 
-/* CheapKeyz - Admin · Products manager (v2)
+/* Convia - Admin · Products manager (v2)
    Grid list + full-page product editor.
    Editable: identity, copy, platforms/arch, status, stats, visibility,
    FEATURES (add/remove/reorder), and VARIATIONS (pricing plans:

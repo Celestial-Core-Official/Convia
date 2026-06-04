@@ -4,8 +4,8 @@ import { BrowserRouter, Routes, Route, useNavigate, useLocation, useParams } fro
 import { accountRouteMode, dashboardRouteMode, privateStoreRouteStatus } from "./auth-model.js";
 import { supabase } from "../lib/supabase";
 
-const APPEARANCE_EVENT = "cheapkeyz:appearance";
-const CURRENCY_EVENT = "cheapkeyz:currency";
+const APPEARANCE_EVENT = "Convia:appearance";
+const CURRENCY_EVENT = "Convia:currency";
 const NOISE_URI = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E\")";
 
 function fallbackAppearance() {
@@ -361,7 +361,7 @@ function AppShell() {
     setRevalidating(true);
     try {
       if (bootstrap) await window.CKData.bootstrapFirstOwner();
-      await window.CKData.loadCheapKeyzStore();
+      await window.CKData.loadConviaStore();
     } finally {
       if (storeRequestRef.current !== requestId) return;
       applyFreshStore();
@@ -388,7 +388,7 @@ function AppShell() {
           setAuthStatus("signed_out");
         }
         if (signedIn) await window.CKData.bootstrapFirstOwner();
-        await window.CKData.loadCheapKeyzStore();
+        await window.CKData.loadConviaStore();
       } finally {
         if (!live) return;
         applyFreshStore();
@@ -461,7 +461,7 @@ function AppShell() {
   }, [authStatus]);
 
   React.useEffect(() => {
-    const name = window.CK?.SETTINGS?.general?.storeName || "CheapKeyz";
+    const name = window.CK?.SETTINGS?.general?.storeName || "Convia";
     document.title = path === "/" ? name : `${name} - ${path.split("/").filter(Boolean)[0] || "Home"}`;
   }, [path, hasLoadedStore]);
 

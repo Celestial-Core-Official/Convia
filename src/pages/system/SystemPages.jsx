@@ -1,7 +1,7 @@
 ﻿import React from 'react';
 
-/* CheapKeyz - Maintenance & 404 pages
-   Full-screen states matching the CheapKeyz dark aesthetic.
+/* Convia - Maintenance & 404 pages
+   Full-screen states matching the Convia dark aesthetic.
 */
 
 function Maintenance({ go }) {
@@ -16,7 +16,7 @@ function Maintenance({ go }) {
         <div className="sys-eyebrow">Status · Temporarily offline</div>
         <h1 className="sys-title">We’re tuning things up.</h1>
         <p className="sys-sub">
-          CheapKeyz is down for scheduled maintenance. We’re pushing updates to keep every key undetected - this usually takes under an hour.
+          Convia is down for scheduled maintenance. We’re pushing updates to keep every key undetected - this usually takes under an hour.
         </p>
 
         <div className="sys-card">
@@ -29,14 +29,14 @@ function Maintenance({ go }) {
         </div>
 
         <div className="sys-actions">
-          <a className="btn btn-accent" href="https://discord.gg/cheapkeyz" target="_blank" rel="noopener noreferrer">
+          <a className="btn btn-accent" href="https://discord.gg/Convia" target="_blank" rel="noopener noreferrer">
 <Icon name="discord" size={17} />
             Get live updates on Discord
           </a>
           <button className="btn btn-outline" onClick={() => go("home")}>Try again</button>
         </div>
 
-        <div className="sys-foot mono">CheapKeyz · For educational use. Play responsibly.</div>
+        <div className="sys-foot mono">Convia · For educational use. Play responsibly.</div>
       </div>
     </section>
   );
@@ -73,7 +73,7 @@ function NotFound({ go }) {
           <button className="btn btn-outline" onClick={() => go("shop")}>Browse keys</button>
         </div>
 
-        <div className="sys-foot mono">CheapKeyz · Error code 404</div>
+        <div className="sys-foot mono">Convia · Error code 404</div>
       </div>
     </section>
   );

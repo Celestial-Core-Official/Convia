@@ -2,7 +2,7 @@
 
 import { productStatusView } from "../lib/status-model.js";
 
-/* CheapKeyz - Shop screen (filtering + search) */
+/* Convia - Shop screen (filtering + search) */
 function Shop({ go, openProduct }) {
   const { PRODUCTS, CATEGORIES } = window.CK;
   const siteText = window.CK?.APPEARANCE?.siteText || {};

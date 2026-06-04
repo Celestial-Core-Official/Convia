@@ -7,7 +7,7 @@ import {
   updateState,
 } from "../lib/status-model.js";
 
-/* CheapKeyz - WEAO live status page.
+/* Convia - WEAO live status page.
  * Status data is sourced from WhatExploitsAreOnline through /api/status.
  */
 

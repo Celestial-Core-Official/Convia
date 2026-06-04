@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz - Terms of Service */
+/* Convia - Terms of Service */
 function ToS({ go }) {
   return (
     <div className="fade-in">

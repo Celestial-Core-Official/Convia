@@ -99,7 +99,7 @@ function DashSettings({ currentRole = "Owner" }) {
           <div className="dsh-field"><label className="dsh-label">Store name</label><input className="dsh-input" value={g.storeName} onChange={(e) => set("general", "storeName", e.target.value)} /></div>
           <div className="dsh-field"><label className="dsh-label">Tagline</label><input className="dsh-input" value={g.tagline} onChange={(e) => set("general", "tagline", e.target.value)} /></div>
           <div className="dsh-field"><label className="dsh-label">Support email</label><input className="dsh-input mono" value={g.supportEmail} onChange={(e) => set("general", "supportEmail", e.target.value)} /></div>
-          <div className="dsh-field"><label className="dsh-label">Support URL</label><input className="dsh-input mono" value={g.supportUrl} onChange={(e) => set("general", "supportUrl", e.target.value)} placeholder="https://discord.gg/cheapkeyz" /></div>
+          <div className="dsh-field"><label className="dsh-label">Support URL</label><input className="dsh-input mono" value={g.supportUrl} onChange={(e) => set("general", "supportUrl", e.target.value)} placeholder="https://discord.gg/Convia" /></div>
           {false && <div className="dsh-field"><label className="dsh-label">Currency</label>
             <select className="dsh-select" value={g.currency} onChange={(e) => set("general", "currency", e.target.value)}>
               {["USD ($)", "EUR (€)", "GBP (£)", "Robux (R$)"].map((x) => <option key={x}>{x}</option>)}
@@ -191,10 +191,10 @@ function DashSettings({ currentRole = "Owner" }) {
 
 function defaultSettings() {
   return {
-    general: { storeName: "CheapKeyz", tagline: "Premium Roblox Keys", supportEmail: "support@cheapkeyz.gg", supportUrl: "https://discord.gg/cheapkeyz" },
+    general: { storeName: "Convia", tagline: "Premium Roblox Keys", supportEmail: "support@Convia.gg", supportUrl: "https://discord.gg/Convia" },
     store: { maintenance: false, showStock: false, showStatus: true },
     payments: normalizePaymentSettings(),
-    discord: { invite: "https://discord.gg/cheapkeyz" },
+    discord: { invite: "https://discord.gg/Convia" },
   };
 }
 

@@ -1,6 +1,6 @@
 import "./styles/global.css";
 
-import "./lib/cheapkeyz-data";
+import "./lib/Convia-data";
 import "./data/bootstrap.js";
 import "./components/ui.jsx";
 import "./pages/Home.jsx";

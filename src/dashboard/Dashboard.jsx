@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 
-/* CheapKeyz - Admin Dashboard (shell + overview)
+/* Convia - Admin Dashboard (shell + overview)
    Modern sidebar-driven control panel.
    Sections: Overview, Products, Tickets, Appearance, Settings.
    Shared styling lives in the <style> block here (class prefix: dsh-).
@@ -19,7 +19,7 @@ function AdminDashboard({ go, logout }) {
 
   React.useEffect(() => {
     window.CK.APPEARANCE = siteConfig;
-    window.dispatchEvent(new CustomEvent("cheapkeyz:appearance", { detail: siteConfig }));
+    window.dispatchEvent(new CustomEvent("Convia:appearance", { detail: siteConfig }));
   }, [siteConfig]);
 
   const me = (window.CK?.ADMINS || []).find((a) => a.you) || {};
