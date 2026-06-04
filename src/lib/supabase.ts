@@ -9,6 +9,7 @@ export const supabase = url && anonKey
         persistSession: true,
         autoRefreshToken: true,
       },
+      db: { schema: "convia" },
     })
   : null;
 

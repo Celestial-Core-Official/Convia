@@ -10,6 +10,7 @@ if (!supabaseUrl || !serviceRoleKey) {
 
 export const adminDb = createClient(supabaseUrl || "", serviceRoleKey || "", {
   auth: { persistSession: false, autoRefreshToken: false },
+  db: { schema: "convia" },
 });
 
 const DEFAULT_PAYMENT_BADGES = {
