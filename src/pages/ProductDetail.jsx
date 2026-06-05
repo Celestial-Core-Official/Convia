@@ -101,8 +101,8 @@ function ProductDetail({ product, go, openProduct }) {
           <div style={{ marginTop: 22 }}>
             <div className="eyebrow" style={{ marginBottom: 14 }}>What's included</div>
             <div className="ck-product-features" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
-              {p.features.map((f) => (
-                <div key={f} className="card row gap" style={{ padding: "13px 16px" }}>
+              {p.features.map((f, i) => (
+                <div key={i} className="card row gap" style={{ padding: "13px 16px" }}>
                   <span style={{ display: "grid", placeItems: "center", width: 22, height: 22, borderRadius: 7, background: "var(--accent-soft)", color: "var(--accent-hi)", flexShrink: 0 }}>
                     <Icon name="check" size={14} stroke={2.2} />
                   </span>

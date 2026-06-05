@@ -138,7 +138,7 @@ function Logo({ size = 30, word = true, onClick }) {
       <LogoMark size={size} />
       {word && (
         <span className="brand-word">
-          {Convia ? <><b>Cheap</b><span>Keyz</span></> : <b>{name}</b>}
+          {Convia ? <><b>Con</b><span>via</span></> : <b>{name}</b>}
         </span>
       )}
     </div>

@@ -17,6 +17,8 @@ function Account({ go, isLoggedIn, accountLoading = false, loginWithDiscord, log
   const [ticketBusy, setTicketBusy] = React.useState("");
   const [ticketError, setTicketError] = React.useState("");
 
+  const syncSupport = () => refreshSupport((v) => v + 1);
+
   const account = window.CK?.ACCOUNT || {};
   const a = {
     user: { name: "Account", handle: "Discord linked", tier: "MEMBER", since: "", days: 0, hue: 285, ...(account.user || {}) },
@@ -52,7 +54,6 @@ function Account({ go, isLoggedIn, accountLoading = false, loginWithDiscord, log
     });
   };
   const grad = (h) => `linear-gradient(150deg, oklch(0.64 0.19 ${h}), oklch(0.46 0.16 ${h}))`;
-  const syncSupport = () => refreshSupport((v) => v + 1);
 
   const createSupportTicket = async () => {
     setTicketError("");
@@ -281,7 +282,7 @@ function Account({ go, isLoggedIn, accountLoading = false, loginWithDiscord, log
             <div className="acc-field"><span className="acc-field-l">Discord</span><span className="acc-field-v mono" style={{ fontSize: 12.5 }}>{a.user.handle || "Connected"}</span></div>
           </div>
 
-          <div className="acc-set-card full">
+          <div className="acc-set-card">
             <div className="acc-set-head"><span className="acc-set-ic"><Icon name="gauge" size={17} /></span><span className="acc-set-title">Security</span></div>
             <div className="acc-field"><div><div className="acc-field-v row gap-sm"><Icon name="discord" size={15} style={{ color: "#a8b1ff" }} />Discord sign-in</div><div className="acc-field-l" style={{ marginTop: 2 }}>Current account session</div></div><span className="status ok"><span className="dot" />Active</span></div>
             <div className="row gap" style={{ marginTop: 16, flexWrap: "wrap" }}>

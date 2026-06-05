@@ -54,7 +54,7 @@ function AdminDashboard({ go, logout }) {
       <header className="dsh-top">
         <div className="dsh-brand">
           <LogoMark size={26} />
-          <div className="dsh-brand-word"><b>Cheap</b><span>Keyz</span></div>
+          <div className="dsh-brand-word"><b>Con</b><span>via</span></div>
           <span className="dsh-brand-tag">ADMIN</span>
         </div>
         <div className="dsh-top-center">

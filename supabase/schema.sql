@@ -337,7 +337,10 @@ create policy "admins can manage events" on convia.dashboard_events for all to a
 -- This keeps the database private even if someone steals an anon/JWT token and
 -- hits PostgREST directly.
 -- ---------------------------------------------------------------------------
-grant usage on schema convia to anon, authenticated;
+grant usage on schema convia to anon, authenticated, service_role;
+grant all on all tables in schema convia to service_role;
+grant all on all sequences in schema convia to service_role;
+grant all on all functions in schema convia to service_role;
 
 -- Make sure no broad grants linger from earlier revisions of this schema.
 revoke all on all tables in schema convia from anon, authenticated;
