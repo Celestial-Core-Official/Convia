@@ -1,4 +1,4 @@
-import { adminDb, canPerformAdminAction, getSessionContext, writeDashboardEvent } from "./store";
+import { adminDb, canPerformAdminAction, getSessionContext, writeDashboardEvent } from "./store.js";
 
 const TICKET_STATUSES = new Set(["open", "pending", "closed"]);
 const TICKET_PRIORITIES = new Set(["low", "med", "high"]);

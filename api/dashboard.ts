@@ -13,8 +13,8 @@ import {
   saveSettings,
   sendJson,
   writeDashboardEvent,
-} from "./_lib/store";
-import { createTicket, replyToTicket, setTicketStatus } from "./_lib/tickets";
+} from "./_lib/store.js";
+import { createTicket, replyToTicket, setTicketStatus } from "./_lib/tickets.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const token = getBearerToken(req);
