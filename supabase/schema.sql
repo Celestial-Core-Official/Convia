@@ -1,4 +1,5 @@
 create extension if not exists pgcrypto;
+create schema if not exists convia;
 
 create table if not exists convia.site_settings (
   id boolean primary key default true check (id),
@@ -27,7 +28,7 @@ create table if not exists convia.products (
   category_id text references convia.categories(id) on update cascade on delete set null,
   platforms text[] not null default '{}',
   arch text not null default 'Universal',
-  status text not null default 'ok' check (status in ('ok', 'warn', 'down')),
+  status text not null default 'none' constraint products_status_check check (status in ('ok', 'warn', 'down', 'custom', 'linked', 'none')),
   status_label text not null default 'Operational',
   rating numeric(2,1) not null default 0 check (rating >= 0 and rating <= 5),
   sales integer not null default 0 check (sales >= 0),
@@ -42,6 +43,10 @@ create table if not exists convia.products (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table convia.products alter column status set default 'none';
+alter table convia.products drop constraint if exists products_status_check;
+alter table convia.products add constraint products_status_check check (status in ('ok', 'warn', 'down', 'custom', 'linked', 'none'));
 
 create table if not exists convia.product_variations (
   id uuid primary key default gen_random_uuid(),
@@ -402,7 +407,7 @@ values (
   true,
   '{"storeName":"Convia","tagline":"Premium Roblox Keys","supportEmail":"support@Convia.gg","faq":[]}'::jsonb,
   '{"maintenance":false,"showStock":false,"showStatus":true}'::jsonb,
-  '{"invite":"https://discord.gg/Convia"}'::jsonb,
+  '{"invite":"https://discord.gg/UkkJ2UKZ6W"}'::jsonb,
   '[{"name":"Card","enabled":true},{"name":"PayPal","enabled":true},{"name":"Crypto","enabled":true},{"name":"Apple Pay","enabled":true},{"name":"Google Pay","enabled":false},{"name":"CashApp","enabled":true},{"name":"Robux","enabled":true}]'::jsonb,
   '{}'::jsonb
 )

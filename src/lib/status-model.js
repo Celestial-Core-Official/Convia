@@ -57,11 +57,10 @@ export function productStatusView(product = {}, exploits = []) {
   if (product?.status === "linked") {
     const exploit = linkedExploitForProduct(product, exploits);
     if (exploit) {
-      if (detectionState(exploit) === "detected") return { status: "down", label: "Down" };
-      if (updateState(exploit) === "not_updated") return { status: "warn", label: "Updating" };
-      return { status: "ok", label: "Undetected" };
+      if (updateState(exploit) === "not_updated") return { status: "warn", label: "Not updated" };
+      return { status: "ok", label: "Updated" };
     }
-    return { status: "warn", label: product?.statusLabel || "Updating" };
+    return { status: "warn", label: product?.statusLabel || "Not updated" };
   }
   return {
     status: product?.status || "none",

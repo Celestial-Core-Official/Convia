@@ -8,8 +8,7 @@ function Home({ go, openProduct }) {
   const featured = products.filter((p) =>
     ["velocity", "cipher", "halo", "aurora", "nebula", "zenith", "vortex", "quantum"].includes(p.id)
   );
-  const flagship = products[0];
-  const heroTitle = siteText.heroTitle || "Premium Roblox keys, delivered instantly.";
+const heroTitle = siteText.heroTitle || "Premium Roblox keys, delivered instantly.";
   const heroSubtitle = siteText.heroSubtitle || storeTagline("Top-tier executors and key systems with live status on every product.");
   const announcement = (siteText.announcement || "").trim();
   const faqItems = Array.isArray(FAQ) ? FAQ : [];
@@ -30,7 +29,8 @@ function Home({ go, openProduct }) {
   ];
 
   return (
-    <div className="fade-in">
+    <div className="fade-in ck-home-page">
+      <div className="ck-home-ambient" aria-hidden="true" />
 
       {/* ============ HERO ============ */}
       <section className="ck-home-hero" style={{ position: "relative", overflow: "hidden", paddingTop: 80, paddingBottom: 100 }}>
@@ -39,16 +39,6 @@ function Home({ go, openProduct }) {
           position: "absolute", inset: 0,
           maskImage: "radial-gradient(130% 95% at 65% -5%, #000 0%, transparent 72%)",
           WebkitMaskImage: "radial-gradient(130% 95% at 65% -5%, #000 0%, transparent 72%)",
-        }} />
-
-        {/* Primary glow - top right */}
-        <div className="glow-violet" style={{ width: 680, height: 460, top: -180, right: -80, opacity: 0.45 }} />
-        {/* Secondary glow - bottom left, cooler hue */}
-        <div style={{
-          position: "absolute", width: 440, height: 320, bottom: -100, left: -60,
-          borderRadius: "50%",
-          background: "radial-gradient(circle, oklch(0.62 0.14 240 / 0.18) 0%, transparent 70%)",
-          filter: "blur(28px)", pointerEvents: "none",
         }} />
 
         <div className="container ck-home-hero-grid" style={{ position: "relative", display: "grid", gridTemplateColumns: "1.1fr 0.9fr", gap: 52, alignItems: "center" }}>
@@ -74,10 +64,9 @@ function Home({ go, openProduct }) {
               </button>
               <button
                 className="btn btn-outline btn-lg"
-                disabled={!flagship}
-                onClick={() => flagship && openProduct(flagship)}
+                onClick={() => go("account")}
               >
-                See the flagship
+                My account
               </button>
             </div>
 
@@ -103,12 +92,19 @@ function Home({ go, openProduct }) {
 
         {/* Payments strip */}
         {Boolean((PAYMENTS || []).length) && (
-          <div className="container" style={{ marginTop: 64 }}>
-            <Reveal className="row" style={{ gap: 22, justifyContent: "center", flexWrap: "wrap", display: "flex" }}>
-              <span className="eyebrow" style={{ whiteSpace: "nowrap" }}>Payment methods</span>
-              {(PAYMENTS || []).map((m) =>
-                <span key={m} className="mono" style={{ fontSize: 13, color: "var(--text-3)" }}>{m}</span>
-              )}
+          <div className="container" style={{ marginTop: 56 }}>
+            <Reveal y={0}>
+              <div style={{ display: "flex", alignItems: "center", gap: 20, height: 44 }}>
+                <span className="eyebrow" style={{ whiteSpace: "nowrap", flexShrink: 0 }}>We accept</span>
+                <div style={{ width: 1, height: 22, background: "var(--border-soft)", flexShrink: 0 }} />
+                <div style={{
+                  flex: 1, overflow: "hidden",
+                  maskImage: "linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%)",
+                  WebkitMaskImage: "linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%)",
+                }}>
+                  <PaymentCarousel methods={PAYMENTS} />
+                </div>
+              </div>
             </Reveal>
           </div>
         )}
@@ -202,7 +198,7 @@ function Home({ go, openProduct }) {
                 Still unsure? Our Discord is staffed around the clock and someone will reply in minutes.
               </p>
               <a
-                href="https://discord.gg/Convia"
+                href="https://discord.gg/UkkJ2UKZ6W"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-ghost"
@@ -308,6 +304,58 @@ function HeroPanel({ openProduct }) {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function PaymentIcon({ name, size = 17 }) {
+  const s = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" };
+  const F = (p) => <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">{p}</svg>;
+  switch (name) {
+    case "Card": return (
+      <svg {...s}><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h3M15 15h3"/></svg>
+    );
+    case "PayPal": return F(<>
+      <path opacity="0.35" d="M5.5 21L8.5 5H15c1.8 0 3 .6 3.5 1.8.4.9.3 2-.2 3.1C17.2 12.6 15.4 13 13 13h-2.5L9 21H5.5z"/>
+      <path d="M8.5 17L11.5 3H17.5c1.8 0 3 .6 3.5 1.8.4.9.3 2-.2 3.1C19.7 11.6 17.9 12 15.5 12H13L11.5 17H8.5z"/>
+    </>);
+    case "Crypto": return (
+      <svg {...s}><circle cx="12" cy="12" r="9"/><path d="M9.5 7.5H14c1.1 0 2 .9 2 2 0 1.1-.9 2-2 2H9.5V7.5z"/><path d="M9.5 11.5H14.5c1.1 0 2 .9 2 2 0 1.1-.9 2-2 2H9.5v-4z"/><path d="M8.5 6v2M8.5 16v2M11 6v2M11 16v2"/></svg>
+    );
+    case "Apple Pay": return F(<>
+      <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.7 9.05 7.4c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.39-1.32 2.76-2.53 3.99z"/>
+      <path d="M12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+    </>);
+    case "Google Pay": return (
+      <svg {...s}><path d="M21 12.3c0-.5-.04-1-.12-1.3H12v2.5h5.1c-.23 1.2-.9 2.2-1.9 2.9v2.4h3.1C20 17 21 14.9 21 12.3z"/><path d="M12 21c2.6 0 4.8-.86 6.4-2.34l-3.1-2.4c-.88.6-2 .94-3.3.94-2.5 0-4.7-1.7-5.5-4H3.3v2.5A9.96 9.96 0 0012 21z"/><path d="M6.5 13.2a6.02 6.02 0 010-3.8V6.9H3.3a10 10 0 000 9.8l3.2-2.5z"/><path d="M12 6.5c1.4 0 2.7.5 3.7 1.4l2.7-2.7A9.9 9.9 0 0012 3C8 3 4.5 4.9 2.9 7.9l3.2 2.5C7 8 9.4 6.5 12 6.5z"/></svg>
+    );
+    case "CashApp": return (
+      <svg {...s}><path d="M12 2v2M12 20v2"/><path d="M7.5 8c0-1.7 1.3-3 3-3H15c1.1 0 2 .9 2 2 0 1.3-1 2.3-2.5 2.7L11 11c-1.5.4-2.5 1.4-2.5 2.8 0 1.5 1.2 2.7 2.7 2.7H15c1.3 0 2.5-.8 2.5-2.5"/></svg>
+    );
+    case "Robux": return (
+      <svg {...s}><path d="M12 2l8.5 5v10L12 22l-8.5-5V7L12 2z"/><path d="M8.5 8H13c1.5 0 2.5 1 2.5 2.5S14.5 13 13 13l2.5 3H13L10.5 13V8"/></svg>
+    );
+    default: return null;
+  }
+}
+
+function PaymentCarousel({ methods }) {
+  const doubled = [...methods, ...methods];
+  const dur = `${Math.max(methods.length * 3.2, 14)}s`;
+  return (
+    <div className="ck-payment-track" style={{ "--ck-marquee-dur": dur }}>
+      {doubled.map((name, i) => (
+        <div key={i} style={{
+          display: "flex", alignItems: "center", gap: 8,
+          padding: "0 26px",
+          borderRight: "1px solid var(--border-soft)",
+          height: 44, whiteSpace: "nowrap",
+          color: "var(--text-3)",
+        }}>
+          <PaymentIcon name={name} />
+          <span style={{ fontSize: 13, color: "var(--text-2)", fontWeight: 500, letterSpacing: "-0.01em" }}>{name}</span>
+        </div>
+      ))}
     </div>
   );
 }

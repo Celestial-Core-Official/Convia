@@ -125,7 +125,7 @@ function dashboardRole(role) {
 function canAccessDashboardSection(role, section) {
   if (section === "overview") return true;
   if (role === "Owner") return true;
-  if (role === "Admin") return true;
+  if (role === "Admin") return section !== "settings";
   if (role === "Support") return section === "tickets";
   return false;
 }

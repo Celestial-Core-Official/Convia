@@ -52,7 +52,7 @@ function DashProducts() {
       rating: 5.0, sales: 0, tagline: "Short one-line description…",
       about: "Full product description goes here.",
       features: ["Feature one", "Feature two"],
-      keys: [{ id: "var-" + Date.now(), label: "1 Month", price: 9.99, best: true, checkoutUrl: "" }],
+      keys: [{ id: newVariationId(), label: "1 Month", price: 9.99, best: true, checkoutUrl: "" }],
     });
     setProducts((ps) => [fresh, ...ps]);
     setEditingId(id);
@@ -171,12 +171,19 @@ function normalize(p) {
   };
 }
 
+function newVariationId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+    (Number(c) ^ Math.random() * 16 >> Number(c) / 4).toString(16)
+  );
+}
+
 const PLATFORMS = ["Windows", "macOS", "Android", "iOS"];
 const CATS = ["Executors", "Key Systems", "Subscriptions", "Bundles"];
 const STATUS_PRESETS = [
-  { s: "ok", l: "Undetected" },
-  { s: "warn", l: "Updating" },
-  { s: "down", l: "Down" },
+  { s: "ok", l: "Updated" },
+  { s: "warn", l: "Not updated" },
+  { s: "down", l: "Detected" },
   { s: "custom", l: "Custom" },
   { s: "linked", l: "Linked" },
   { s: "none", l: "No status" },
@@ -192,6 +199,12 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
   // push edits upward (debounced-ish: every change)
   const set = (key, val) => { const next = { ...p, [key]: val }; setP(next); onChange(next); };
   const setMetadata = (key, val) => set("metadata", { ...(p.metadata || {}), [key]: val });
+  const pickStatus = (value) => {
+    const preset = STATUS_PRESETS.find((option) => option.s === value) || STATUS_PRESETS[STATUS_PRESETS.length - 1];
+    const next = { ...p, status: preset.s, statusLabel: preset.s === "none" ? "" : preset.l };
+    setP(next);
+    onChange(next);
+  };
 
   const onPickImage = async (e) => {
     const file = e.target.files?.[0];
@@ -217,9 +230,9 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
 
   /* --- variations --- */
   const setVar = (i, key, val) => set("keys", p.keys.map((k, idx) => (idx === i ? { ...k, [key]: val } : k)));
-  const addVar = () => set("keys", [...p.keys, { id: "var-" + Date.now(), label: "New plan", price: 9.99, compareAt: null, badge: "", stock: "in", best: false, checkoutUrl: "" }]);
+  const addVar = () => set("keys", [...p.keys, { id: newVariationId(), label: "New plan", price: 9.99, compareAt: null, badge: "", stock: "in", best: false, checkoutUrl: "" }]);
   const removeVar = (i) => set("keys", p.keys.filter((_, idx) => idx !== i));
-  const dupVar = (i) => { const arr = [...p.keys]; arr.splice(i + 1, 0, { ...arr[i], id: "var-" + Date.now(), best: false }); set("keys", arr); };
+  const dupVar = (i) => { const arr = [...p.keys]; arr.splice(i + 1, 0, { ...arr[i], id: newVariationId(), best: false }); set("keys", arr); };
   const moveVar = (i, dir) => {
     const arr = [...p.keys]; const j = i + dir;
     if (j < 0 || j >= arr.length) return;
@@ -410,10 +423,13 @@ function ProductEditor({ product, saveState, onChange, onDelete, onClose }) {
             <div className="pe-sec-h"><span className="pe-sec-ic"><Icon name="bolt" size={16} /></span><div><div className="pe-sec-t">Status &amp; stats</div><div className="pe-sec-s">Live badge and social proof</div></div></div>
             <div className="dsh-field">
               <label className="dsh-label">Status</label>
-              <div className="prd-statusgroup">
-                {STATUS_PRESETS.map((o) => (
-                  <button key={`${o.s}-${o.l}`} className={p.status === o.s ? `sel-${o.s}` : ""} onClick={() => { const next = { ...p, status: o.s, statusLabel: o.s === "none" ? "" : o.l }; setP(next); onChange(next); }}>{o.l}</button>
-                ))}
+              <div className={`prd-statusselect sel-${p.status}`}>
+                <select value={p.status} onChange={(e) => pickStatus(e.target.value)} aria-label="Product status">
+                  {STATUS_PRESETS.map((o) => (
+                    <option key={`${o.s}-${o.l}`} value={o.s}>{o.l}</option>
+                  ))}
+                </select>
+                <Icon className="prd-statuschev" name="chevron" size={14} />
               </div>
             </div>
             <div className="prd-row2">
@@ -473,13 +489,17 @@ function ProductStyles() {
       .prd-addcard:hover { border-color: var(--accent-line); color: var(--accent-hi); background: var(--accent-soft); }
 
       .prd-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-      .prd-statusgroup { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-      .prd-statusgroup button { padding: 9px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); font-size: 12px; font-weight: 500; transition: all 0.15s var(--ease); }
-      .prd-statusgroup button.sel-ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
-      .prd-statusgroup button.sel-warn { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
-      .prd-statusgroup button.sel-down { background: var(--down-bg); border-color: var(--down); color: var(--down); }
-      .prd-statusgroup button.sel-custom, .prd-statusgroup button.sel-linked { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-hi); }
-      .prd-statusgroup button.sel-none { background: var(--surface); border-color: var(--border-strong); color: var(--text-2); }
+      .prd-statusselect { position: relative; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 40px 0 14px; border-radius: var(--r-sm); border: 1px solid var(--border); background: linear-gradient(180deg, var(--surface-2), var(--surface)); color: var(--text); box-shadow: 0 1px 0 oklch(1 0 0 / 0.035) inset; transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.15s var(--ease); }
+      .prd-statusselect:hover { border-color: var(--border-strong); background: linear-gradient(180deg, var(--surface-3), var(--surface-2)); }
+      .prd-statusselect:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft), 0 1px 0 oklch(1 0 0 / 0.04) inset; }
+      .prd-statusselect::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--text-4); box-shadow: 0 0 0 4px oklch(1 0 0 / 0.035); }
+      .prd-statusselect.sel-ok::before { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-bg); }
+      .prd-statusselect.sel-warn::before { background: var(--warn); box-shadow: 0 0 0 4px var(--warn-bg); }
+      .prd-statusselect.sel-down::before { background: var(--down); box-shadow: 0 0 0 4px var(--down-bg); }
+      .prd-statusselect.sel-custom::before, .prd-statusselect.sel-linked::before { background: var(--accent-hi); box-shadow: 0 0 0 4px var(--accent-soft); }
+      .prd-statusselect select { appearance: none; width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 13.5px; font-weight: 650; cursor: pointer; }
+      .prd-statusselect select option { color: #111318; }
+      .prd-statuschev { position: absolute; right: 13px; color: var(--text-3); pointer-events: none; }
       .prd-vis { display: flex; align-items: center; justify-content: space-between; padding: 13px 15px; background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--r-sm); }
 
       /* ---------- editor ---------- */

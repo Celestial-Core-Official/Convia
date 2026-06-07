@@ -5,6 +5,7 @@ import {
   countExploitStatuses,
   countProductStatuses,
   detectionState,
+  exploitSortRank,
   matchesProductStatusFilters,
   matchesExploitFilters,
   productStatusView,
@@ -55,6 +56,19 @@ test("counts expose Detected/Undetected separately from Working/Not updated", ()
   });
 });
 
+test("exploit sorting prioritizes update state before detection state", () => {
+  const rows = [
+    { title: "Clean Outdated", detected: false, updateStatus: false },
+    { title: "Working Detected", detected: true, updateStatus: true },
+    { title: "Working Clean", detected: false, updateStatus: true },
+  ];
+
+  assert.deepEqual(
+    [...rows].sort((a, b) => exploitSortRank(a) - exploitSortRank(b)).map((row) => row.title),
+    ["Working Clean", "Working Detected", "Clean Outdated"]
+  );
+});
+
 test("product status counts exclude manually hidden products", () => {
   const counts = countProductStatuses([
     { id: "a", status: "ok", visible: true },
@@ -85,19 +99,19 @@ test("product status filters match status, universal platform, and query", () =>
   assert.equal(matchesProductStatusFilters({ ...product, visible: false }, { status: "all", platform: "All", query: "" }), false);
 });
 
-test("linked product status derives from matching WEAO exploit state", () => {
+test("linked product status derives from update state before optional detection state", () => {
   const product = { status: "linked", statusLabel: "Linked", metadata: { statusLink: "Velocity" } };
 
   assert.deepEqual(productStatusView(product, [{ title: "Velocity", detected: false, updateStatus: true }]), {
     status: "ok",
-    label: "Undetected",
+    label: "Updated",
   });
   assert.deepEqual(productStatusView(product, [{ title: "Velocity", detected: false, updateStatus: false }]), {
     status: "warn",
-    label: "Updating",
+    label: "Not updated",
   });
   assert.deepEqual(productStatusView(product, [{ title: "Velocity", detected: true, updateStatus: true }]), {
-    status: "down",
-    label: "Down",
+    status: "ok",
+    label: "Updated",
   });
 });

@@ -164,20 +164,41 @@ export async function getAdminFromToken(token: string): Promise<AdminCheck> {
   return { ok: true, user: ctx.user, role: ctx.role };
 }
 
+type DashboardSection = "overview" | "products" | "tickets" | "appearance" | "settings";
+
+export function normalizeAdminRole(role?: string | null) {
+  const value = String(role || "").trim().toLowerCase();
+  if (value === "owner") return "Owner";
+  if (value === "admin") return "Admin";
+  if (value === "support") return "Support";
+  return null;
+}
+
+export function canAccessDashboardSection(role: string | null | undefined, section: DashboardSection) {
+  const normalized = normalizeAdminRole(role);
+  if (normalized === "Owner") return true;
+  if (normalized === "Admin") return section !== "settings";
+  if (normalized === "Support") return section === "tickets";
+  return false;
+}
+
 export function canManageContent(role?: string | null) {
-  return role === "Owner" || role === "Admin";
+  return canAccessDashboardSection(role, "products") || canAccessDashboardSection(role, "appearance");
+}
+
+export function canManageSettings(role?: string | null) {
+  return canAccessDashboardSection(role, "settings");
 }
 
 export function canManageAdmins(role?: string | null) {
-  return role === "Owner";
+  return canAccessDashboardSection(role, "settings");
 }
 
 export function canPerformAdminAction(role: string | null | undefined, action: string) {
-  if (action === "save-admins") return canManageAdmins(role);
-  if (["save-settings", "save-appearance", "save-products", "upload-product-image"].includes(action)) {
-    return canManageContent(role);
-  }
-  if (action === "set-ticket-status") return role === "Owner" || role === "Admin" || role === "Support";
+  if (["save-settings", "save-admins"].includes(action)) return canAccessDashboardSection(role, "settings");
+  if (action === "save-appearance") return canAccessDashboardSection(role, "appearance");
+  if (["save-products", "upload-product-image"].includes(action)) return canAccessDashboardSection(role, "products");
+  if (["set-ticket-status", "reply-ticket-admin"].includes(action)) return canAccessDashboardSection(role, "tickets");
   return false;
 }
 
@@ -234,6 +255,19 @@ const stableHue = (seed: string) => {
 };
 
 const cleanUrl = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+const PRODUCT_STATUSES = new Set(["ok", "warn", "down", "custom", "linked", "none"]);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const productStatusForDb = (value: unknown) => {
+  const status = typeof value === "string" ? value.trim() : "";
+  return PRODUCT_STATUSES.has(status) ? status : "none";
+};
+
+const variationIdForDb = (value: unknown) => {
+  if (typeof value !== "string") return undefined;
+  const id = value.trim();
+  return UUID_PATTERN.test(id) ? id : undefined;
+};
 
 export const normalizeProduct = (row: any) => {
   const keys = (row.product_variations || [])
@@ -281,9 +315,11 @@ export async function loadStore(token?: string) {
   // Resolve the caller once: who they are and whether they're an admin.
   const session = await getSessionContext(token);
   store.IS_ADMIN = session.isAdmin;
+  const canViewProducts = canAccessDashboardSection(session.role, "products");
+  const canViewOverview = canAccessDashboardSection(session.role, "overview");
 
-  // Only admins may see inactive (hidden) products.
-  const productsQuery = session.isAdmin
+  // Only roles with product-tab access may see inactive (hidden) products.
+  const productsQuery = canViewProducts
     ? adminDb.from("products").select("*, categories(id,label), product_variations(*)").order("sort_order")
     : adminDb.from("products").select("*, categories(id,label), product_variations(*)").eq("is_active", true).order("sort_order");
   const [settingsRes, categoriesRes, productsRes, incidentsRes] = await Promise.all([
@@ -326,8 +362,8 @@ export async function loadStore(token?: string) {
     time: formatDate(i.occurred_at),
     body: i.body,
   }));
-  // Dashboard activity feed is admin-only.
-  if (session.isAdmin) {
+  // Dashboard activity feed belongs to the overview tab.
+  if (canViewOverview) {
     const eventsRes = await adminDb
       .from("dashboard_events")
       .select("*")
@@ -336,7 +372,7 @@ export async function loadStore(token?: string) {
     store.EVENTS = eventsRes.data || [];
   }
 
-  if (session.user) await attachPrivateData(store, session.user, session.isAdmin);
+  if (session.user) await attachPrivateData(store, session.user, session.isAdmin, session.role);
   return store;
 }
 
@@ -380,7 +416,19 @@ function ticketThread(messages: any[], profiles: Map<string, any>, fallbackProfi
     });
 }
 
-async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
+function adminRowForUser(user: any, role: string | null | undefined, profile: any = {}) {
+  const discordId = user.app_metadata?.provider_id || user.user_metadata?.provider_id || user.user_metadata?.sub || null;
+  return {
+    id: discordId || user.id,
+    user_id: user.id,
+    discord_id: discordId,
+    name: profile?.display_name || authDisplayName(user),
+    role: normalizeAdminRole(role) || "Admin",
+    you: true,
+  };
+}
+
+async function attachPrivateData(store: any, user: any, isAdmin: boolean, role?: string | null) {
   // Account data is always scoped to the requesting user — including their own
   // tickets only. Never expose other customers' tickets to a normal account.
   const [profileRes, licensesRes, ordersRes, myTicketsRes] = await Promise.all([
@@ -451,26 +499,39 @@ async function attachPrivateData(store: any, user: any, isAdmin: boolean) {
     }),
   };
 
-  // Everything below is admin-only: the full ticket queue across all customers
-  // and the admin roster. Normal accounts never receive it.
   if (!isAdmin) return;
+  if (!canManageAdmins(role)) {
+    store.ADMINS = [adminRowForUser(user, role, profile)];
+  }
+
+  // Everything below is ticket-tab data: the full ticket queue across all
+  // customers. Normal accounts never receive it.
+  if (!canAccessDashboardSection(role, "tickets")) return;
+
+  const canViewSettings = canManageAdmins(role);
 
   const [allTicketsRes, adminsRes] = await Promise.all([
     adminDb
       .from("tickets")
       .select("*, products(name), ticket_messages(*), profiles(display_name, discord_handle, email, hue, avatar_url)")
       .order("updated_at", { ascending: false }),
-    adminDb.from("admin_members").select("*").eq("is_active", true).order("created_at"),
+    canViewSettings
+      ? adminDb.from("admin_members").select("*").eq("is_active", true).order("created_at")
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  if (allTicketsRes.error) throw allTicketsRes.error;
+  if (adminsRes.error) throw adminsRes.error;
 
-  store.ADMINS = (adminsRes.data || []).map((a: any) => ({
-    id: a.discord_id || a.user_id,
-    user_id: a.user_id,
-    discord_id: a.discord_id,
-    name: a.display_name || a.discord_id || "Admin",
-    role: a.role || "Admin",
-    you: a.user_id === user.id,
-  }));
+  if (canViewSettings) {
+    store.ADMINS = (adminsRes.data || []).map((a: any) => ({
+      id: a.discord_id || a.user_id,
+      user_id: a.user_id,
+      discord_id: a.discord_id,
+      name: a.display_name || a.discord_id || "Admin",
+      role: normalizeAdminRole(a.role) || "Admin",
+      you: a.user_id === user.id,
+    }));
+  }
 
   const allTickets = allTicketsRes.data || [];
   const allMessageProfiles = await profilesForTicketMessages(allTickets);
@@ -526,7 +587,7 @@ export async function saveProducts(products: any[]) {
       category_id: categoryId,
       platforms: p.platform || [],
       arch: p.arch,
-      status: p.status,
+      status: productStatusForDb(p.status),
       status_label: p.statusLabel,
       rating: p.rating || 0,
       sales: p.sales || 0,
@@ -544,8 +605,7 @@ export async function saveProducts(products: any[]) {
     const activeVariationIds: string[] = [];
     for (const [variantOrder, k] of (p.keys || []).entries()) {
       const stock = typeof k.stock === "number" && Number.isFinite(k.stock) ? k.stock : null;
-      const variationResult = await adminDb.from("product_variations").upsert({
-        id: k.id || undefined,
+      const variationPayload: Record<string, any> = {
         product_id: p.id,
         label: k.label,
         price: k.price || 0,
@@ -559,7 +619,11 @@ export async function saveProducts(products: any[]) {
           badge: k.badge ?? k.metadata?.badge ?? "",
           checkoutUrl: cleanUrl(k.checkoutUrl ?? k.metadata?.checkoutUrl),
         },
-      }).select("id").single();
+      };
+      const variationId = variationIdForDb(k.id);
+      if (variationId) variationPayload.id = variationId;
+
+      const variationResult = await adminDb.from("product_variations").upsert(variationPayload).select("id").single();
       if (variationResult.error) throw variationResult.error;
       if (variationResult.data?.id && k.visible !== false && k.is_active !== false) {
         activeVariationIds.push(variationResult.data.id);

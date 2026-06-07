@@ -3,6 +3,8 @@ import {
   adminDb,
   canManageAdmins,
   canManageContent,
+  canManageSettings,
+  canPerformAdminAction,
   getBearerToken,
   loadStore,
   readBody,
@@ -94,7 +96,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!auth.ok) return sendJson(res, auth.status, { error: auth.message });
 
     if (body.action === "save-settings" || body.action === "save-appearance") {
-      if (!canManageContent(auth.role)) return sendJson(res, 403, { error: "Owner or Admin role required" });
+      const allowed = body.action === "save-settings" ? canManageSettings(auth.role) : canManageContent(auth.role);
+      if (!allowed) {
+        const message = body.action === "save-settings" ? "Owner role required" : "Owner or Admin role required";
+        return sendJson(res, 403, { error: message });
+      }
       const result = await saveSettings(body.settings || {}, body.appearance || {});
       if (result.error) throw result.error;
       await writeDashboardEvent(
@@ -128,6 +134,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (body.action === "set-ticket-status") {
+      if (!canPerformAdminAction(auth.role, body.action)) return sendJson(res, 403, { error: "Ticket access required" });
       const result = await setTicketStatus(token, body);
       if (result.status !== 200) return sendJson(res, result.status, result.body);
       await writeDashboardEvent(auth.user, "set-ticket-status", `Set ticket #${body.ticketId || body.id} to ${body.status}`, 42);
@@ -135,6 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (body.action === "reply-ticket-admin") {
+      if (!canPerformAdminAction(auth.role, body.action)) return sendJson(res, 403, { error: "Ticket access required" });
       const result = await replyToTicket(token, { ...body, as: "admin" });
       if (result.status !== 200) return sendJson(res, result.status, result.body);
       return sendJson(res, 200, { ...result.body, store: await loadStore(token) });

@@ -166,9 +166,11 @@ function supportEmail() {
 }
 
 function supportHref() {
+  const g = storeGeneral();
+  if (g.supportUrl) return g.supportUrl;
   const email = supportEmail();
   if (email) return `mailto:${email}`;
-  return window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/Convia";
+  return window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/UkkJ2UKZ6W";
 }
 
 function currencySymbol() {
@@ -300,19 +302,52 @@ formatPrice = function formatPrice(value) {
 
 function CurrencySelect() {
   const state = useCurrencyState();
+  const code = normalizeCurrencyCode(state.code);
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  const selected = CURRENCY_OPTIONS.find((c) => c.code === code) || CURRENCY_OPTIONS[0];
+
   return (
-    <label className="ck-currency" title={state.error || (state.date ? `Rate date ${state.date}` : "Display currency")}>
-      <span className="ck-currency-symbol">{currencySymbolForCode(state.code)}</span>
-      <select
-        aria-label="Display currency"
-        value={normalizeCurrencyCode(state.code)}
-        onChange={(event) => setCurrencyPreference(event.target.value)}
+    <div className="ck-currency" ref={ref}>
+      <button
+        className="ck-currency-trigger"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title={state.error || (state.date ? `Rate from ${state.date}` : "Display currency")}
       >
-        {CURRENCY_OPTIONS.map((currency) => (
-          <option key={currency.code} value={currency.code}>{currency.code}</option>
-        ))}
-      </select>
-    </label>
+        <span className="ck-currency-sym">{selected.symbol}</span>
+        <span className="ck-currency-code">{selected.code}</span>
+        <ChevronDown size={12} style={{ flexShrink: 0, color: "var(--text-3)", transition: "transform 0.2s var(--ease)", transform: open ? "rotate(180deg)" : "rotate(0deg)" }} />
+      </button>
+      {open && (
+        <div className="ck-currency-menu" role="listbox" aria-label="Display currency">
+          {CURRENCY_OPTIONS.map((c) => (
+            <button
+              key={c.code}
+              role="option"
+              aria-selected={c.code === code}
+              className={`ck-currency-opt${c.code === code ? " active" : ""}`}
+              onClick={() => { setCurrencyPreference(c.code); setOpen(false); }}
+            >
+              <span className="ck-currency-opt-sym">{c.symbol}</span>
+              <span>{c.code}</span>
+              {c.code === code && <Check size={11} style={{ marginLeft: "auto", color: "var(--accent-hi)", flexShrink: 0 }} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -575,7 +610,7 @@ function Footer({ go, openDashboard }) {
     ]},
     { h: "Company", items: [
       { label: "Status Page", action: () => go("status") },
-      { label: "Discord", href: window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/Convia" },
+      { label: "Discord", href: window.CK?.SETTINGS?.discord?.invite || "https://discord.gg/UkkJ2UKZ6W" },
     ]},
     { h: "Support", items: [
       { label: email || "Help Center", href: supportHref() },

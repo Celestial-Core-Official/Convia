@@ -99,7 +99,7 @@ function DashSettings({ currentRole = "Owner" }) {
           <div className="dsh-field"><label className="dsh-label">Store name</label><input className="dsh-input" value={g.storeName} onChange={(e) => set("general", "storeName", e.target.value)} /></div>
           <div className="dsh-field"><label className="dsh-label">Tagline</label><input className="dsh-input" value={g.tagline} onChange={(e) => set("general", "tagline", e.target.value)} /></div>
           <div className="dsh-field"><label className="dsh-label">Support email</label><input className="dsh-input mono" value={g.supportEmail} onChange={(e) => set("general", "supportEmail", e.target.value)} /></div>
-          <div className="dsh-field"><label className="dsh-label">Support URL</label><input className="dsh-input mono" value={g.supportUrl} onChange={(e) => set("general", "supportUrl", e.target.value)} placeholder="https://discord.gg/Convia" /></div>
+          <div className="dsh-field"><label className="dsh-label">Support URL</label><input className="dsh-input mono" value={g.supportUrl} onChange={(e) => set("general", "supportUrl", e.target.value)} placeholder="https://discord.gg/UkkJ2UKZ6W" /></div>
           {false && <div className="dsh-field"><label className="dsh-label">Currency</label>
             <select className="dsh-select" value={g.currency} onChange={(e) => set("general", "currency", e.target.value)}>
               {["USD ($)", "EUR (€)", "GBP (£)", "Robux (R$)"].map((x) => <option key={x}>{x}</option>)}
@@ -174,27 +174,16 @@ function DashSettings({ currentRole = "Owner" }) {
         )}
       </div>
 
-      {/* DANGER */}
-      <div className="setg-sec" style={{ borderColor: "var(--down)" }}>
-        <div className="setg-sec-head">
-          <span className="setg-sec-ic" style={{ color: "var(--down)" }}><Icon name="bolt" size={18} /></span>
-          <div><div className="setg-sec-title">Danger zone</div><div className="setg-sec-sub">Irreversible actions.</div></div>
-        </div>
-        <div className="row gap" style={{ flexWrap: "wrap" }}>
-          <button className="dsh-btn dsh-btn-danger" onClick={() => { if (confirm("Reset settings in this editor?")) setSettings(defaultSettings()); }}><Icon name="refresh" size={15} /> Reset customizations</button>
-          <button className="dsh-btn dsh-btn-danger" onClick={() => alert("This would purge all key data (backend).")}><Icon name="minus" size={15} /> Purge key database</button>
-        </div>
-      </div>
     </div>
   );
 }
 
 function defaultSettings() {
   return {
-    general: { storeName: "Convia", tagline: "Premium Roblox Keys", supportEmail: "support@Convia.gg", supportUrl: "https://discord.gg/Convia" },
+    general: { storeName: "Convia", tagline: "Premium Roblox Keys", supportEmail: "support@Convia.gg", supportUrl: "https://discord.gg/UkkJ2UKZ6W" },
     store: { maintenance: false, showStock: false, showStatus: true },
     payments: normalizePaymentSettings(),
-    discord: { invite: "https://discord.gg/Convia" },
+    discord: { invite: "https://discord.gg/UkkJ2UKZ6Wa" },
   };
 }
 

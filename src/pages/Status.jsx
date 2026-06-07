@@ -17,8 +17,8 @@ const DETECTION_META = {
 };
 
 const UPDATE_META = {
-  working: { cls: "ok", label: "Working" },
-  not_updated: { cls: "warn", label: "Not updated" },
+  working: { cls: "ok", label: "Updated" },
+  not_updated: { cls: "down", label: "Not updated" },
 };
 
 function platformLabel(exploit) {
@@ -40,6 +40,52 @@ function timeAgo(date) {
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
   return `${Math.round(minutes / 60)}h ago`;
+}
+
+function FilterSelect({ label, icon, value, onChange, options }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+  const selected = options.find((o) => o.value === value) || options[0];
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  return (
+    <div className="st-select" ref={ref}>
+      <button
+        className="st-select-trigger"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className="st-select-label"><Icon name={icon} size={13} />{label}</span>
+        <span className="st-select-value">{selected.label}</span>
+        <Icon name="chevron" size={13} className="st-select-chevron" style={{ transform: open ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s var(--ease)" }} />
+      </button>
+      {open && (
+        <div className="st-select-menu" role="listbox">
+          {options.map((opt) => (
+            <button
+              key={opt.value}
+              role="option"
+              aria-selected={opt.value === value}
+              className={`st-select-opt${opt.value === value ? " active" : ""}`}
+              onClick={() => { onChange(opt.value); setOpen(false); }}
+            >
+              {opt.label}
+              {opt.value === value && <Icon name="check" size={11} style={{ marginLeft: "auto", color: "var(--accent-hi)", flexShrink: 0 }} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function VersionPanel({ versions }) {
@@ -92,10 +138,13 @@ function ExploitCard({ exploit, index }) {
   const unc = Number.isFinite(exploit?.uncPercentage) ? exploit.uncPercentage : null;
   const sunc = Number.isFinite(exploit?.suncPercentage) ? exploit.suncPercentage : null;
 
+  const statusAccent = update === "not_updated" ? "down" : "ok";
+
   return (
     <article
       ref={ref}
       className="card st-exploit-card"
+      data-status={statusAccent}
       style={{
         opacity: inView ? 1 : 0,
         transform: inView ? "none" : "translateY(16px)",
@@ -108,8 +157,8 @@ function ExploitCard({ exploit, index }) {
           <div className="mono faint st-exploit-meta">{exploit?.version || "-"} | {platformLabel(exploit)}</div>
         </div>
         <div className="st-exploit-badges">
-          <StatusBadge status={detectionMeta.cls} label={detectionMeta.label} />
           <StatusBadge status={updateMeta.cls} label={updateMeta.label} />
+          {detection === "detected" && <StatusBadge status={detectionMeta.cls} label={detectionMeta.label} />}
         </div>
       </div>
 
@@ -140,7 +189,7 @@ function Status() {
   const [lastUpdate, setLastUpdate] = React.useState(null);
   const [detectionFilter, setDetectionFilter] = React.useState("all");
   const [updateFilter, setUpdateFilter] = React.useState("all");
-  const [freeOnly, setFreeOnly] = React.useState(false);
+  const [costFilter, setCostFilter] = React.useState("all");
   const [query, setQuery] = React.useState("");
 
   const load = React.useCallback(async () => {
@@ -173,17 +222,21 @@ function Status() {
   const exploits = (data?.exploits || []).filter((exploit) => !exploit?.hidden);
   const counts = countExploitStatuses(exploits);
   const visible = exploits
-    .filter((exploit) => matchesExploitFilters(exploit, { detection: detectionFilter, update: updateFilter, freeOnly, query }))
+    .filter((exploit) => {
+      const freeOnly = costFilter === "free";
+      const paidOnly = costFilter === "paid";
+      return matchesExploitFilters(exploit, { detection: detectionFilter, update: updateFilter, freeOnly, query }) &&
+        (!paidOnly || exploit?.free !== true);
+    })
     .sort((a, b) => {
       const rank = exploitSortRank(a) - exploitSortRank(b);
       return rank || (a.index ?? 999) - (b.index ?? 999);
     });
 
-  const overall = counts.detected > 0 ? "down" : counts.notUpdated > 0 ? "warn" : "ok";
+  const overall = counts.notUpdated > 0 ? "warn" : "ok";
   const headline = {
-    ok: { a: "Exploits are", b: "working", color: "var(--ok)" },
+    ok: { a: "Exploits are", b: "updated", color: "var(--ok)" },
     warn: { a: "Some are", b: "not updated", color: "var(--warn)" },
-    down: { a: "Some are", b: "detected", color: "var(--down)" },
   }[overall];
 
   return (
@@ -204,14 +257,29 @@ function Status() {
         .st-platform-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--accent-hi); flex-shrink: 0; }
         .st-platform-hash { font-size: 12.5px; color: var(--text-2); word-break: break-all; }
         .st-tools { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
-        .st-filter { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--r-sm); overflow-x: auto; max-width: 100%; }
-        .seg-btn { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; padding: 7px 14px; border-radius: var(--r-xs); color: var(--text-3); background: transparent; white-space: nowrap; transition: all 0.15s var(--ease); }
-        .seg-btn.on { color: var(--text); background: var(--surface-2); }
-        .st-free { border: 1px solid var(--border-soft); background: var(--surface); }
+        .st-select { position: relative; flex-shrink: 0; }
+        .st-select-trigger { height: 42px; min-width: 178px; display: flex; align-items: center; gap: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--r-sm); background: linear-gradient(180deg, var(--surface-2), var(--surface)); color: var(--text); box-shadow: 0 1px 0 oklch(1 0 0 / 0.035) inset; transition: border-color 0.16s var(--ease), background 0.16s var(--ease), transform 0.16s var(--ease); cursor: pointer; font-family: var(--font); white-space: nowrap; overflow: hidden; }
+        .st-select-trigger:hover { border-color: var(--border-strong); background: linear-gradient(180deg, var(--surface-3), var(--surface-2)); transform: translateY(-1px); }
+        .st-select-trigger[aria-expanded="true"] { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft), 0 1px 0 oklch(1 0 0 / 0.04) inset; transform: translateY(-1px); }
+        .st-select-label { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); padding: 0 10px 0 12px; border-right: 1px solid var(--border-soft); height: 100%; pointer-events: none; }
+        .st-select-value { flex: 1; font-size: 13px; font-weight: 650; text-align: left; padding: 0 8px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+        .st-select-chevron { color: var(--text-3); pointer-events: none; padding-right: 10px; }
+        .st-select-trigger:hover .st-select-chevron, .st-select-trigger[aria-expanded="true"] .st-select-chevron { color: var(--text-2); }
+        .st-select-menu { position: absolute; top: calc(100% + 6px); left: 0; min-width: 100%; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-sm); box-shadow: var(--sh-lg); padding: 4px; z-index: 9999; animation: ck-drop-in 0.15s var(--ease) both; }
+        .st-select-opt { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-xs); font-size: 13px; font-weight: 500; color: var(--text-2); background: transparent; border: none; cursor: pointer; transition: background 0.1s var(--ease), color 0.1s var(--ease); text-align: left; font-family: var(--font); white-space: nowrap; }
+        .st-select-opt:hover { background: var(--surface-2); color: var(--text); }
+        .st-select-opt.active { background: var(--accent-soft); color: var(--text); }
         .st-search { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text-3); min-width: 200px; }
         .st-search input { background: none; border: none; outline: none; color: var(--text); font-size: 13.5px; width: 100%; min-width: 0; }
-        .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-        .st-exploit-card { padding: 18px; display: flex; flex-direction: column; gap: 13px; min-height: 164px; }
+        .st-toolbar { position: sticky; top: 68px; z-index: 80; background: var(--bg); padding: 16px 0; margin-bottom: 28px; border-bottom: 1px solid var(--border-soft); }
+        .st-toolbar-inner { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+        .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+        .st-exploit-card { padding: 18px 18px 18px 21px; display: flex; flex-direction: column; gap: 13px; min-height: 164px; position: relative; overflow: hidden; transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease); }
+        .st-exploit-card:hover { border-color: var(--border-strong); box-shadow: var(--sh); }
+        .st-exploit-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+        .st-exploit-card[data-status="ok"]::before { background: var(--ok); }
+        .st-exploit-card[data-status="warn"]::before { background: var(--warn); }
+        .st-exploit-card[data-status="down"]::before { background: var(--down); }
         .st-exploit-top { align-items: flex-start; gap: 10px; }
         .st-exploit-title { font-weight: 600; font-size: 15.5px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .st-exploit-meta { font-size: 11px; margin-top: 3px; }
@@ -224,6 +292,7 @@ function Status() {
         @keyframes stShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
         @media (max-width: 980px) {
           .st-hero-inner { grid-template-columns: 1fr; gap: 28px; }
+          .st-toolbar-inner { align-items: flex-start; flex-direction: column; gap: 12px; }
           .st-tools { justify-content: flex-start; }
         }
         @media (max-width: 640px) {
@@ -231,7 +300,7 @@ function Status() {
           .st-version-grid { grid-template-columns: 1fr; }
           .st-version-cell { border-right: 0; }
           .st-version-cell:nth-last-child(2) { border-bottom: 1px solid var(--border-soft); }
-          .st-tools, .st-filter, .st-search { width: 100%; }
+          .st-tools, .st-select, .st-select-trigger, .st-search { width: 100%; }
           .st-exploit-top, .st-exploit-foot { align-items: flex-start; flex-direction: column; }
           .st-exploit-badges { justify-content: flex-start; }
         }
@@ -249,7 +318,7 @@ function Status() {
               <span style={{ color: headline.color }}>{headline.b}.</span>
             </h1>
             <p className="muted" style={{ fontSize: 16, lineHeight: 1.6, marginTop: 18, maxWidth: 470 }}>
-              Live executor and Roblox version tracking, pulled from WhatExploitsAreOnline. {counts.working} working - {counts.notUpdated} not updated - {counts.detected} detected.
+              Live executor and Roblox version tracking, pulled from WhatExploitsAreOnline. {counts.working} updated - {counts.notUpdated} not updated{counts.detected ? ` - ${counts.detected} detected` : ""}.
             </p>
             <div className="row gap" style={{ marginTop: 26, alignItems: "center", flexWrap: "wrap" }}>
               <button className="btn btn-ghost" onClick={refresh}>
@@ -279,27 +348,52 @@ function Status() {
         </div>
       </section>
 
-      <section className="container" style={{ marginBottom: 80 }}>
-        <Reveal className="row between" style={{ marginBottom: 18, alignItems: "flex-end", flexWrap: "wrap", gap: 14, display: "flex" }}>
+      <div className="st-toolbar">
+        <div className="container st-toolbar-inner">
           <div>
-            <div className="eyebrow" style={{ marginBottom: 8 }}>Executors</div>
+            <div className="eyebrow" style={{ marginBottom: 6 }}>Executors</div>
             <h2 className="display" style={{ fontSize: 26 }}>Exploit status</h2>
           </div>
           <div className="st-tools">
             <div className="st-search"><Icon name="search" size={14} /><input placeholder="Search executors..." value={query} onChange={(event) => setQuery(event.target.value)} /></div>
-            <div className="st-filter">
-              <button className={`seg-btn ${detectionFilter === "all" ? "on" : ""}`} onClick={() => setDetectionFilter("all")}>All {counts.all}</button>
-              <button className={`seg-btn ${detectionFilter === "undetected" ? "on" : ""}`} onClick={() => setDetectionFilter("undetected")}>Undetected {counts.undetected}</button>
-              <button className={`seg-btn ${detectionFilter === "detected" ? "on" : ""}`} onClick={() => setDetectionFilter("detected")}>Detected {counts.detected}</button>
-            </div>
-            <div className="st-filter">
-              <button className={`seg-btn ${updateFilter === "all" ? "on" : ""}`} onClick={() => setUpdateFilter("all")}>Any update</button>
-              <button className={`seg-btn ${updateFilter === "working" ? "on" : ""}`} onClick={() => setUpdateFilter("working")}>Working {counts.working}</button>
-              <button className={`seg-btn ${updateFilter === "not_updated" ? "on" : ""}`} onClick={() => setUpdateFilter("not_updated")}>Not updated {counts.notUpdated}</button>
-            </div>
-            <button className={`seg-btn st-free ${freeOnly ? "on" : ""}`} onClick={() => setFreeOnly((value) => !value)}>Free {counts.free}</button>
+            <FilterSelect
+              label="Status"
+              icon="bolt"
+              value={updateFilter}
+              onChange={setUpdateFilter}
+              options={[
+                { value: "all", label: `Any status (${counts.all})` },
+                { value: "working", label: `Updated (${counts.working})` },
+                { value: "not_updated", label: `Not updated (${counts.notUpdated})` },
+              ]}
+            />
+            <FilterSelect
+              label="Detected"
+              icon="shield"
+              value={detectionFilter}
+              onChange={setDetectionFilter}
+              options={[
+                { value: "all", label: "Optional" },
+                { value: "detected", label: `Detected (${counts.detected})` },
+                { value: "undetected", label: `Undetected (${counts.undetected})` },
+              ]}
+            />
+            <FilterSelect
+              label="Cost"
+              icon="wallet"
+              value={costFilter}
+              onChange={setCostFilter}
+              options={[
+                { value: "all", label: "Any cost" },
+                { value: "free", label: `Free (${counts.free})` },
+                { value: "paid", label: "Paid" },
+              ]}
+            />
           </div>
-        </Reveal>
+        </div>
+      </div>
+
+      <section className="container" style={{ marginBottom: 80 }}>
 
         {loading && !data ? (
           <div className="st-grid">

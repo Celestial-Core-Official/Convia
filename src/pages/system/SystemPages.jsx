@@ -29,7 +29,7 @@ function Maintenance({ go }) {
         </div>
 
         <div className="sys-actions">
-          <a className="btn btn-accent" href="https://discord.gg/Convia" target="_blank" rel="noopener noreferrer">
+          <a className="btn btn-accent" href="https://discord.gg/UkkJ2UKZ6W" target="_blank" rel="noopener noreferrer">
 <Icon name="discord" size={17} />
             Get live updates on Discord
           </a>

@@ -1,4 +1,4 @@
-import { adminDb, getSessionContext, writeDashboardEvent } from "./store";
+import { adminDb, canPerformAdminAction, getSessionContext, writeDashboardEvent } from "./store";
 
 const TICKET_STATUSES = new Set(["open", "pending", "closed"]);
 const TICKET_PRIORITIES = new Set(["low", "med", "high"]);
@@ -118,6 +118,9 @@ export async function replyToTicket(token: string, payload: any) {
   }
 
   const requestedAuthor = payload.as === "user" ? "user" : session.isAdmin ? "admin" : "user";
+  if (requestedAuthor === "admin" && !canPerformAdminAction(session.role, "reply-ticket-admin")) {
+    return { status: 403, body: { error: "Ticket access required" } };
+  }
   if (requestedAuthor === "user" && ticket.user_id !== session.user.id) {
     return { status: 403, body: { error: "You cannot reply to this ticket" } };
   }
@@ -148,7 +151,7 @@ export async function replyToTicket(token: string, payload: any) {
 export async function setTicketStatus(token: string, payload: any) {
   const session = await getSessionContext(token);
   if (!session.user) return { status: 401, body: { error: "Missing or invalid auth token" } };
-  if (!session.isAdmin) return { status: 403, body: { error: "Not an admin" } };
+  if (!canPerformAdminAction(session.role, "set-ticket-status")) return { status: 403, body: { error: "Ticket access required" } };
 
   const ticketId = parseTicketId(payload.ticketId || payload.id);
   const status = String(payload.status || "").toLowerCase();
